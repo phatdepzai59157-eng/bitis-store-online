@@ -376,7 +376,49 @@
     outline: none;
 }
 
-/* ---------- 10. Responsive ---------- */
+/* ---------- 10. Nút dùng chung cho toàn bộ trang Admin ----------
+   Trang admin chỉ nạp admin.css (không nạp style.css) nên cần khai báo lại
+   nhóm nút chính, đồng bộ màu với biến --bs-primary Biti's. */
+.btn-bitis {
+    background-color: var(--bs-primary);
+    border: 1px solid var(--bs-primary);
+    color: #FFFFFF;
+    font-weight: 600;
+    border-radius: 8px;
+    padding: 0.5rem 1.25rem;
+}
+
+.btn-bitis:hover,
+.btn-bitis:focus {
+    background-color: var(--bs-primary-hover);
+    border-color: var(--bs-primary-hover);
+    color: #FFFFFF;
+}
+
+.btn-primary {
+    background-color: var(--bs-primary);
+    border-color: var(--bs-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: var(--bs-primary-hover);
+    border-color: var(--bs-primary-hover);
+}
+
+.btn-outline-primary {
+    color: var(--bs-primary);
+    border-color: var(--bs-primary);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus {
+    background-color: var(--bs-primary);
+    border-color: var(--bs-primary);
+    color: #FFFFFF;
+}
+
+/* ---------- 11. Responsive ---------- */
 @media (max-width: 991.98px) {
     .admin-layout {
         flex-direction: column;

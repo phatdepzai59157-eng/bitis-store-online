@@ -493,3 +493,83 @@ a {
         display: none;
     }
 }
+
+/* ---------- 10. Tiến trình đơn hàng 4 bước (US09) ---------- */
+.order-steps {
+    gap: 0;
+}
+
+.order-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 64px;
+    flex: 0 0 auto;
+}
+
+.order-step-circle {
+    width: 36px;
+    height: 36px;
+    font-size: 1rem;
+    border: 2px solid var(--bs-border);
+    background: var(--bs-card-bg);
+    color: var(--bs-text-muted);
+}
+
+.order-step.is-done .order-step-circle {
+    background: var(--bs-success);
+    border-color: var(--bs-success);
+    color: #fff;
+}
+
+.order-step.is-current .order-step-circle {
+    background: var(--bs-primary);
+    border-color: var(--bs-primary);
+    color: #fff;
+    box-shadow: 0 0 0 4px rgba(0, 82, 180, 0.15);
+}
+
+.order-step.is-pending .order-step-circle {
+    background: var(--bs-card-bg);
+    border-color: var(--bs-border);
+    color: var(--bs-text-muted);
+}
+
+.order-step-connector {
+    height: 2px;
+    background: var(--bs-border);
+    margin-top: 17px;   /* căn giữa đường nối với tâm vòng tròn (36px / 2) */
+    flex: 1 1 auto;
+    min-width: 24px;
+}
+
+.order-step-connector.is-done {
+    background: var(--bs-success);
+}
+
+/* Bản rút gọn (trang danh sách đơn): chỉ vòng tròn, không nhãn */
+.order-steps-compact .order-step {
+    min-width: 28px;
+}
+
+.order-steps-compact .order-step-circle {
+    width: 26px;
+    height: 26px;
+    font-size: 0.8rem;
+}
+
+.order-steps-compact .order-step-connector {
+    margin-top: 12px;
+    min-width: 16px;
+}
+
+@media (max-width: 575.98px) {
+    .order-step {
+        min-width: 44px;
+    }
+
+    .order-step-label {
+        font-size: 0.68rem;
+    }
+}

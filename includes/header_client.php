@@ -7,13 +7,30 @@
 
 require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../models/cart_model.php';   // getCartTotalItems() – US06
 
 $pageTitle   = $pageTitle ?? 'Biti\'s Store Huế 2';
 $currentFile = basename($_SERVER['SCRIPT_NAME']);
 $isLoggedIn  = !empty($_SESSION['ma_tk']);
 $isCustomer  = ($_SESSION['loai_nguoi_dung'] ?? '') === 'KHACHHANG';
 $hoTen       = $_SESSION['ho_ten'] ?? '';
-$cartCount   = (int)($_SESSION['cart_count'] ?? 0);
+
+// Badge giỏ hàng: khách hàng đã đăng nhập thì đọc TRỰC TIẾP từ GIOHANG
+// (nguồn chuẩn) thay vì tin vào session; khách vãng lai không có giỏ.
+$cartCount = 0;
+if ($isCustomer && !empty($_SESSION['ma_kh'])) {
+    try {
+        $cartCount = getCartTotalItems($pdo, (string)$_SESSION['ma_kh']);
+        $_SESSION['cart_count'] = $cartCount;
+    } catch (PDOException $e) {
+        // Không để mất trang chỉ vì badge giỏ hàng – dùng lại giá trị session cũ.
+        $cartCount = (int)($_SESSION['cart_count'] ?? 0);
+        error_log('header_client cart badge: ' . $e->getMessage());
+    }
+} else {
+    unset($_SESSION['cart_count']);
+}
 
 // Trạng thái menu đang active.
 $activeHome   = ($currentFile === 'index.php' && empty($_GET['dm']));
@@ -29,7 +46,9 @@ $activeOrders = ($currentFile === 'orders.php');
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="<?= e(BASE_URL) ?>/assets/css/style.css" rel="stylesheet">
 </head>
-<body>
+<body data-base-url="<?= e(BASE_URL) ?>"
+      data-cart-api="<?= e(BASE_URL) ?>/api/cart_action.php"
+      data-promo-api="<?= e(BASE_URL) ?>/api/apply_promo.php">
 
 <!-- Navbar Storefront -->
 <nav class="navbar navbar-expand-lg client-navbar sticky-top">
@@ -69,11 +88,11 @@ $activeOrders = ($currentFile === 'orders.php');
             </ul>
 
             <div class="d-flex align-items-center gap-2">
-                <!-- Giỏ hàng kèm badge số lượng -->
-                <a class="cart-link" href="<?= e(BASE_URL) ?>/client/cart.php" title="Giỏ hàng">
+                <!-- Giỏ hàng kèm badge số lượng (US06: cart.js cập nhật trực tiếp) -->
+                <a class="cart-link" id="cart_link" href="<?= e(BASE_URL) ?>/client/cart.php" title="Giỏ hàng">
                     <i class="bi bi-bag fs-5"></i>
                     <?php if ($cartCount > 0): ?>
-                        <span class="cart-badge"><?= $cartCount ?></span>
+                        <span class="cart-badge" id="cart_badge"><?= $cartCount ?></span>
                     <?php endif; ?>
                 </a>
 

@@ -1,0 +1,311 @@
+<?php
+/**
+ * admin/dashboard.php (US25 + US26 – Sprint 4)
+ * Dashboard Thống kê, Cảnh báo SKU & Xuất CSV.
+ *
+ * Phân quyền: chỉ CV01 (Quản lý) – khớp sidebar "Tổng quan hệ thống".
+ *
+ * Bộ lọc ngày (?from=&to=, mặc định 2026-10-01 → hôm nay để hiện đủ dữ liệu mẫu):
+ * - 4 thẻ KPI: Doanh thu thực (tách Tại quầy / Trực tuyến / Hoàn trả),
+ *   Đơn Chờ xác nhận, Tổng tiền nhập kho, Số SKU cảnh báo tồn kho.
+ * - Bảng Top 5 sản phẩm bán chạy + bảng Cảnh báo tồn kho
+ *   (SoLuongTon <= LOW_STOCK_THRESHOLD).
+ * - US26: ?export=csv xuất CSV (UTF-8 BOM) – xử lý TRƯỚC khi xuất HTML.
+ * - Nút "Xem cửa hàng (Storefront)" mở client/index.php ở tab mới.
+ */
+
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/auth_guard.php';
+require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/../models/report_model.php';
+
+// US25: chỉ Quản lý cửa hàng (CV01).
+requireRole([ROLE_ADMIN]);
+
+/* ============================================================
+ * BỘ LỌC NGÀY (mặc định 2026-10-01 → hôm nay)
+ * ============================================================ */
+$isDate = static function (string $value): bool {
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) {
+        return false;
+    }
+    return checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+};
+
+$from = trim((string)($_GET['from'] ?? ''));
+$to   = trim((string)($_GET['to'] ?? ''));
+if (!$isDate($from)) {
+    $from = '2026-10-01';
+}
+if (!$isDate($to)) {
+    $to = date('Y-m-d');
+}
+if ($to < $from) {
+    [$from, $to] = [$to, $from];
+}
+
+$summary = getRevenueSummary($pdo, $from, $to);
+$topList = getTopSellingProducts($pdo, $from, $to, 5);
+$lowList = getLowStockVariants($pdo);
+
+/* ============================================================
+ * XUẤT CSV (US26) – chạy TRƯỚC mọi đầu ra HTML
+ * ============================================================ */
+if (($_GET['export'] ?? '') === 'csv') {
+    $filename = 'bao_cao_bitis_' . $from . '_den_' . $to . '.csv';
+
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+
+    $out = fopen('php://output', 'w');
+    // BOM UTF-8 để Excel nhận đúng tiếng Việt.
+    fwrite($out, "\xEF\xBB\xBF");
+
+    // Mảng rows (null → dòng trống tách khối).
+    $rows = [
+        ['BÁO CÁO TỔNG HỢP BITI\'S STORE', 'Từ ngày', $from, 'Đến ngày', $to],
+        null,
+        ['CHỈ SỐ', 'GIÁ TRỊ (VNĐ)'],
+        ['Doanh thu thực (sau hoàn trả)', round($summary['doanh_thu_thuc'])],
+        ['Doanh thu tại quầy', round($summary['doanh_thu_tai_quay'])],
+        ['Doanh thu trực tuyến', round($summary['doanh_thu_truc_tuyen'])],
+        ['Hoàn trả đổi trả trong kỳ', round($summary['hoan_tra_trong_ky'])],
+        ['Tổng tiền nhập kho', round($summary['tong_tien_nhap'])],
+        ['Đơn Chờ xác nhận (đơn vị)', $summary['so_don_cho_xac_nhan']],
+        null,
+        ['TOP 5 SẢN PHẨM BÁN CHẠY'],
+        ['Xếp hạng', 'Mã SP', 'Sản phẩm', 'Màu / Size', 'Số lượng bán', 'Doanh thu (VNĐ)'],
+    ];
+    foreach ($topList as $i => $row) {
+        $rows[] = [
+            $i + 1,
+            $row['MaSKU'],
+            $row['TenSP'],
+            $row['TenMau'] . ' / ' . $row['TenKT'],
+            (int)$row['SoLuongBan'],
+            round((float)$row['DoanhThu']),
+        ];
+    }
+    $rows[] = null;
+    $rows[] = ['CẢNH BÁO TỒN KHO THẤP (SoLuongTon <= ' . LOW_STOCK_THRESHOLD . ')'];
+    $rows[] = ['Mã SP', 'Sản phẩm', 'Màu / Size', 'Tồn kho'];
+    foreach ($lowList as $row) {
+        $rows[] = [
+            $row['MaSKU'],
+            $row['TenSP'],
+            $row['TenMau'] . ' / ' . $row['TenKT'],
+            (int)$row['SoLuongTon'],
+        ];
+    }
+
+    foreach ($rows as $row) {
+        if ($row === null) {
+            fputcsv($out, ['']);
+            continue;
+        }
+        fputcsv($out, $row);
+    }
+    fclose($out);
+    exit;
+}
+
+/* ============================================================
+ * GIAO DIỆN
+ * ============================================================ */
+$pageTitle = 'Tổng quan hệ thống';
+require_once __DIR__ . '/../includes/header_admin.php';
+?>
+
+<h1 class="admin-page-title"><i class="bi bi-speedometer2 me-2"></i>Tổng quan hệ thống</h1>
+
+<!-- ================= BỘ LỌNG NGÀY + THAO TÁC ================= -->
+<div class="card border mb-4">
+    <div class="card-body">
+        <form method="get" action="<?= e(BASE_URL) ?>/admin/dashboard.php"
+              class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label" for="from">Từ ngày</label>
+                <input class="form-control" type="date" id="from" name="from" value="<?= e($from) ?>">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="to">Đến ngày</label>
+                <input class="form-control" type="date" id="to" name="to" value="<?= e($to) ?>">
+            </div>
+            <div class="col-md-6 d-flex gap-2 flex-wrap">
+                <button type="submit" class="btn btn-bitis">
+                    <i class="bi bi-funnel me-1"></i>Áp dụng
+                </button>
+                <a class="btn btn-outline-secondary"
+                   href="<?= e(BASE_URL) ?>/admin/dashboard.php">Đặt lại</a>
+                <a class="btn btn-outline-success"
+                   href="<?= e(BASE_URL) ?>/admin/dashboard.php?export=csv&from=<?= rawurlencode($from) ?>&to=<?= rawurlencode($to) ?>">
+                    <i class="bi bi-download me-1"></i>Xuất CSV
+                </a>
+                <a class="btn btn-outline-primary"
+                   href="<?= e(BASE_URL) ?>/client/index.php" target="_blank" rel="noopener">
+                    <i class="bi bi-box-arrow-up-right me-1"></i>Xem cửa hàng (Storefront)
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ================= 4 THẺ KPI ================= -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card border h-100">
+            <div class="card-body">
+                <div class="text-muted small">Doanh thu thực (sau hoàn trả)</div>
+                <div class="fs-4 fw-bold text-success">
+                    <?= e(formatVND($summary['doanh_thu_thuc'])) ?>
+                </div>
+                <div class="small mt-2">
+                    <span class="text-info">Tại quầy: <?= e(formatVND($summary['doanh_thu_tai_quay'])) ?></span><br>
+                    <span class="text-primary">Trực tuyến: <?= e(formatVND($summary['doanh_thu_truc_tuyen'])) ?></span><br>
+                    <span class="text-danger">Hoàn trả: <?= e(formatVND($summary['hoan_tra_trong_ky'])) ?></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border h-100">
+            <div class="card-body">
+                <div class="text-muted small">Đơn Chờ xác nhận</div>
+                <div class="fs-4 fw-bold text-warning">
+                    <?= (int)$summary['so_don_cho_xac_nhan'] ?>
+                </div>
+                <div class="small mt-2 text-muted">Đơn online chờ CV01/CV03 duyệt (chưa trừ kho).</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border h-100">
+            <div class="card-body">
+                <div class="text-muted small">Tổng tiền nhập kho</div>
+                <div class="fs-4 fw-bold text-primary">
+                    <?= e(formatVND($summary['tong_tien_nhap'])) ?>
+                </div>
+                <div class="small mt-2 text-muted">Phiếu nhập đã "Đã nhập kho" trong kỳ.</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border h-100">
+            <div class="card-body">
+                <div class="text-muted small">SKU cảnh báo tồn kho</div>
+                <div class="fs-4 fw-bold <?= count($lowList) > 0 ? 'text-danger' : 'text-success' ?>">
+                    <?= count($lowList) ?>
+                </div>
+                <div class="small mt-2 text-muted">
+                    Biến thể còn &le; <?= (int)LOW_STOCK_THRESHOLD ?> đôi trong kho.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- ================= TOP BÁN CHẠY ================= -->
+    <div class="col-lg-7">
+        <div class="card border h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold"><i class="bi bi-trophy me-1"></i>Top 5 sản phẩm bán chạy</span>
+                <small class="text-muted"><?= e(date('d/m/Y', strtotime($from))) ?> – <?= e(date('d/m/Y', strtotime($to))) ?></small>
+            </div>
+            <div class="admin-table table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 60px;">#</th>
+                            <th>Mã SP</th>
+                            <th>Sản phẩm</th>
+                            <th class="text-center">SL bán</th>
+                            <th class="text-end">Doanh thu</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if ($topList === []): ?>
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">
+                                    Không có hóa đơn "Hoàn thành" trong khoảng ngày này.
+                                </td>
+                            </tr>
+                        <?php endif; ?>
+                        <?php foreach ($topList as $i => $row): ?>
+                            <tr>
+                                <td>
+                                    <span class="badge <?= $i === 0 ? 'text-bg-warning' : 'text-bg-secondary' ?>">
+                                        <?= $i + 1 ?>
+                                    </span>
+                                </td>
+                                <td><span class="fw-semibold"><?= e($row['MaSKU']) ?></span></td>
+                                <td>
+                                    <?= e($row['TenSP']) ?><br>
+                                    <small class="text-muted"><?= e($row['TenMau']) ?> / <?= e($row['TenKT']) ?></small>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge text-bg-success"><?= (int)$row['SoLuongBan'] ?></span>
+                                </td>
+                                <td class="text-end"><?= e(formatVND($row['DoanhThu'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= CẢNH BÁO TỒN KHO ================= -->
+    <div class="col-lg-5">
+        <div class="card border h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold"><i class="bi bi-exclamation-triangle me-1"></i>Cảnh báo tồn kho</span>
+                <span class="badge <?= count($lowList) > 0 ? 'text-bg-danger' : 'text-bg-success' ?>">
+                    <?= count($lowList) ?> SKU
+                </span>
+            </div>
+            <div class="admin-table table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Mã SP</th>
+                            <th>Sản phẩm</th>
+                            <th class="text-center">Tồn</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if ($lowList === []): ?>
+                            <tr>
+                                <td colspan="3" class="text-center text-success py-4">
+                                    <i class="bi bi-check-circle-fill me-1"></i>
+                                    Tất cả biến thể đều trên ngưỡng <?= (int)LOW_STOCK_THRESHOLD ?> đôi.
+                                </td>
+                            </tr>
+                        <?php endif; ?>
+                        <?php foreach ($lowList as $row): ?>
+                            <tr>
+                                <td><span class="fw-semibold"><?= e($row['MaSKU']) ?></span></td>
+                                <td>
+                                    <?= e($row['TenSP']) ?><br>
+                                    <small class="text-muted"><?= e($row['TenMau']) ?> / <?= e($row['TenKT']) ?></small>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge <?= (int)$row['SoLuongTon'] === 0 ? 'text-bg-danger' : 'text-bg-warning' ?>">
+                                        <?= (int)$row['SoLuongTon'] ?>
+                                    </span>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-white small text-muted">
+                Dùng chung dữ liệu với nút "Xuất CSV" bên trên.
+            </div>
+        </div>
+    </div>
+</div>
+
+<?php require_once __DIR__ . '/../includes/footer_admin.php'; ?>

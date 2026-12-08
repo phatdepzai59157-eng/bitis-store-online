@@ -1,0 +1,143 @@
+<?php
+/**
+ * models/report_model.php
+ * US25 – Dashboard Thống kê & Cảnh báo SKU (Sprint 4).
+ *
+ * Quy tắc (AGENTS §4.2):
+ * - Chỉ chứa hàm PDO, nhận $pdo làm tham số đầu tiên, không chứa mã HTML.
+ * - Toàn bộ tham số truyền bằng PDO Prepared Statement.
+ * - Chỉ đọc dữ liệu (SELECT) – không có Transaction vì không đổi tồn kho.
+ *
+ * Công thức doanh thu thực (AGENTS §11):
+ *   Doanh thu thực = SUM(HOADON.TongTien)  – đơn 'Hoàn thành', tách 'Tại quầy' vs 'Trực tuyến'
+ *                   − SUM(PHIEUDOITRA.SoTienHoan) – phiếu 'Đã hoàn tất'
+ *   (cả hai vế lọc theo khoảng ngày: NgayLap / NgayTiepNhan).
+ */
+
+require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/../config/constants.php';
+
+/**
+ * Tổng hợp báo cáo theo khoảng ngày (US25).
+ *
+ * @param string $from Ngày bắt đầu YYYY-MM-DD.
+ * @param string $to   Ngày kết thúc YYYY-MM-DD.
+ * @return array{
+ *   doanh_thu_tai_quay: float, doanh_thu_truc_tuyen: float,
+ *   hoan_tra_trong_ky: float,  doanh_thu_thuc: float,
+ *   so_don_cho_xac_nhan: int,  tong_tien_nhap: float
+ * }
+ */
+function getRevenueSummary(PDO $pdo, string $from, string $to): array
+{
+    // 1) Doanh thu theo loại hóa đơn – chỉ đơn 'Hoàn thành'.
+    $stmt = $pdo->prepare(
+        "SELECT
+            COALESCE(SUM(CASE WHEN LoaiHoaDon = 'Tại quầy'  THEN TongTien ELSE 0 END), 0) AS TaiQuay,
+            COALESCE(SUM(CASE WHEN LoaiHoaDon = 'Trực tuyến' THEN TongTien ELSE 0 END), 0) AS TrucTuyen
+         FROM HOADON
+         WHERE TrangThai = 'Hoàn thành'
+           AND DATE(NgayLap) BETWEEN :from AND :to"
+    );
+    $stmt->execute([':from' => $from, ':to' => $to]);
+    $revenue = $stmt->fetch();
+
+    $taiQuay    = (float)($revenue['TaiQuay'] ?? 0);
+    $trucTuyen  = (float)($revenue['TrucTuyen'] ?? 0);
+
+    // 2) Hoàn trả đổi trả trong kỳ – phiếu 'Đã hoàn tất'.
+    $stmt = $pdo->prepare(
+        "SELECT COALESCE(SUM(SoTienHoan), 0) AS HoanTra
+         FROM PHIEUDOITRA
+         WHERE TrangThai = 'Đã hoàn tất'
+           AND DATE(NgayTiepNhan) BETWEEN :from AND :to"
+    );
+    $stmt->execute([':from' => $from, ':to' => $to]);
+    $hoanTra = (float)$stmt->fetchColumn();
+
+    // 3) Đơn Chờ xác nhận (chờ duyệt – chưa trừ kho) trong kỳ.
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*) FROM HOADON
+         WHERE TrangThai = 'Chờ xác nhận'
+           AND DATE(NgayLap) BETWEEN :from AND :to"
+    );
+    $stmt->execute([':from' => $from, ':to' => $to]);
+    $soDonCho = (int)$stmt->fetchColumn();
+
+    // 4) Tổng tiền nhập kho – phiếu 'Đã nhập kho' trong kỳ.
+    $stmt = $pdo->prepare(
+        "SELECT COALESCE(SUM(TongTienNhap), 0) FROM PHIEUNHAP
+         WHERE TrangThai = 'Đã nhập kho'
+           AND DATE(NgayNhap) BETWEEN :from AND :to"
+    );
+    $stmt->execute([':from' => $from, ':to' => $to]);
+    $tongTienNhap = (float)$stmt->fetchColumn();
+
+    return [
+        'doanh_thu_tai_quay'   => $taiQuay,
+        'doanh_thu_truc_tuyen' => $trucTuyen,
+        'hoan_tra_trong_ky'    => $hoanTra,
+        'doanh_thu_thuc'       => $taiQuay + $trucTuyen - $hoanTra,
+        'so_don_cho_xac_nhan'  => $soDonCho,
+        'tong_tien_nhap'       => $tongTienNhap,
+    ];
+}
+
+/**
+ * Top sản phẩm bán chạy theo khoảng ngày (US25) – từ CHITIETHOADON
+ * của hóa đơn 'Hoàn thành', xếp theo số lượng bán giảm dần.
+ *
+ * @param int $limit Số dòng (mặc định 5).
+ * @return array Each row: MaSKU, TenSP, TenMau, TenKT, SoLuongBan, DoanhThu.
+ */
+function getTopSellingProducts(PDO $pdo, string $from, string $to, int $limit = 5): array
+{
+    if ($limit < 1) {
+        $limit = 5;
+    }
+
+    $stmt = $pdo->prepare(
+        "SELECT bt.MaSKU, sp.TenSP, ms.TenMau, kt.TenKT,
+                SUM(ct.SoLuong) AS SoLuongBan,
+                SUM(ct.SoLuong * ct.DonGia - ct.ChietKhau) AS DoanhThu
+         FROM CHITIETHOADON ct
+         JOIN HOADON hd ON hd.MaHD = ct.MaHD
+         JOIN BIENTHE_SANPHAM bt ON bt.MaBienThe = ct.MaBienThe
+         JOIN SANPHAM sp ON sp.MaSP = bt.MaSP
+         JOIN MAUSAC ms ON ms.MaMau = bt.MaMau
+         JOIN KICHTHUOC kt ON kt.MaKT = bt.MaKT
+         WHERE hd.TrangThai = 'Hoàn thành'
+           AND DATE(hd.NgayLap) BETWEEN :from AND :to
+         GROUP BY bt.MaSKU, sp.TenSP, ms.TenMau, kt.TenKT
+         ORDER BY SoLuongBan DESC, DoanhThu DESC
+         LIMIT {$limit}"
+    );
+    $stmt->execute([':from' => $from, ':to' => $to]);
+
+    return $stmt->fetchAll();
+}
+
+/**
+ * Danh sách cảnh báo SKU tồn kho thấp (US25):
+ * BIENTHE_SANPHAM.SoLuongTon <= LOW_STOCK_THRESHOLD (10 đôi).
+ *
+ * @return array Each row: MaBienThe, MaSKU, TenSP, TenMau, TenKT, SoLuongTon.
+ */
+function getLowStockVariants(PDO $pdo): array
+{
+    $threshold = (int)LOW_STOCK_THRESHOLD;
+
+    $stmt = $pdo->prepare(
+        'SELECT bt.MaBienThe, bt.MaSKU, bt.SoLuongTon,
+                sp.TenSP, ms.TenMau, kt.TenKT
+         FROM BIENTHE_SANPHAM bt
+         JOIN SANPHAM sp ON sp.MaSP = bt.MaSP
+         JOIN MAUSAC ms ON ms.MaMau = bt.MaMau
+         JOIN KICHTHUOC kt ON kt.MaKT = bt.MaKT
+         WHERE bt.SoLuongTon <= :threshold
+         ORDER BY bt.SoLuongTon ASC, bt.MaSKU ASC'
+    );
+    $stmt->execute([':threshold' => $threshold]);
+
+    return $stmt->fetchAll();
+}

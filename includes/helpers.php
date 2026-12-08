@@ -158,3 +158,35 @@ function validateAmount($value, string $label): string
     }
     return '';
 }
+
+/**
+ * Lấy URL hiển thị cho ảnh sản phẩm (dùng ở Storefront US04 và khu admin).
+ *
+ * Trả về chuỗi rỗng "" khi:
+ *   - không có đường dẫn;
+ *   - đường dẫn không nằm trong thư mục assets/images/ của dự án
+ *     (chặn trỏ ra ngoài và chặn "../" – chống lộ file ngoài webroot);
+ *   - file ảnh không tồn tại trên đĩa → trang gọi sẽ hiển thị ô placeholder,
+ *     nhờ đó KHÔNG BAO GIỜ bị lỗi ảnh 404 khi trình duyệt tải trang.
+ *
+ * @return string URL tương đối dạng "/bitis-store-online/assets/images/..." hoặc "".
+ */
+function getProductImageUrl(?string $duongDan): string
+{
+    $duongDan = trim((string)$duongDan);
+    if ($duongDan === '') {
+        return '';
+    }
+
+    // Chỉ nhận file nằm trong assets/images/ và không chứa "..".
+    if (strpos($duongDan, 'assets/images/') !== 0 || strpos($duongDan, '..') !== false) {
+        return '';
+    }
+
+    $fullPath = dirname(__DIR__) . '/' . $duongDan;
+    if (!is_file($fullPath)) {
+        return '';
+    }
+
+    return BASE_URL . '/' . $duongDan;
+}
