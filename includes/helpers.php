@@ -1,0 +1,160 @@
+<?php
+/**
+ * includes/helpers.php
+ * Hàm tiện ích dùng chung: escape HTML, format tiền, sinh mã tự động, validate.
+ * Quy ước: hàm validate trả về chuỗi thông báo lỗi tiếng Việt đầu tiên,
+ *          hoặc chuỗi rỗng "" nếu dữ liệu hợp lệ.
+ */
+
+/**
+ * Escape chuỗi trước khi xuất ra HTML (UTF-8, chống XSS).
+ * Nhận null → trả về chuỗi rỗng.
+ */
+function e($str): string
+{
+    if ($str === null) {
+        return '';
+    }
+    return htmlspecialchars((string)$str, ENT_QUOTES, 'UTF-8');
+}
+
+/**
+ * Format số tiền theo VNĐ: 899000 → "899.000 ₫".
+ * Lưu ý: SANPHAM.GiaBan ĐÃ bao gồm VAT 8% – KHÔNG cộng thêm VAT khi tính tiền.
+ * Trên hóa đơn chỉ hiển thị dòng ghi chú "(Giá đã bao gồm thuế GTGT 8%)".
+ */
+function formatVND($amount): string
+{
+    return number_format((float)$amount, 0, ',', '.') . ' ₫';
+}
+
+/**
+ * Sinh mã tự động tăng dần theo prefix, ví dụ:
+ *   generateCode($pdo, 'KHACHHANG',      'MaKH', 'KH')   → "KH005"
+ *   generateCode($pdo, 'TAIKHOAN',       'MaTK', 'TK')   → "TK008"
+ *   generateCode($pdo, 'SANPHAM',        'MaSP', 'SP')   → "SP006"
+ *   generateCode($pdo, 'HOADON',         'MaHD', 'HD')   → "HD004"
+ *   generateCode($pdo, 'PHIEUNHAP',      'MaPN', 'PN')   → "PN005"
+ *
+ * @param PDO    $pdo       Kết nối PDO.
+ * @param string $table     Tên bảng (chỉ chứa [A-Za-z0-9_]).
+ * @param string $column    Tên cột mã (chỉ chứa [A-Za-z0-9_]).
+ * @param string $prefix    Tiền tố mã.
+ * @param int    $padLength Số chữ số sau prefix (mặc định 3).
+ * @return string Mã kế tiếp, ví dụ "KH005".
+ */
+function generateCode(PDO $pdo, string $table, string $column, string $prefix, int $padLength = 3): string
+{
+    // Chặn identifier lạ lọt vào câu SQL (bảo mật lớp bổ sung; giá trị vẫn truyền bằng prepared statement).
+    if (!preg_match('/^[A-Za-z0-9_]+$/', $table) || !preg_match('/^[A-Za-z0-9_]+$/', $column)) {
+        throw new InvalidArgumentException('Tên bảng hoặc tên cột không hợp lệ trong generateCode().');
+    }
+
+    $sql = "SELECT `{$column}` FROM `{$table}` WHERE `{$column}` LIKE :prefix";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([':prefix' => $prefix . '%']);
+    $codes = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+    $max = 0;
+    foreach ($codes as $code) {
+        $number = (int)substr((string)$code, strlen($prefix));
+        if ($number > $max) {
+            $max = $number;
+        }
+    }
+
+    return $prefix . str_pad((string)($max + 1), $padLength, '0', STR_PAD_LEFT);
+}
+
+/**
+ * Kiểm tra bắt buộc phải nhập.
+ * @return string Lỗi tiếng Việt, hoặc "" nếu hợp lệ.
+ */
+function validateRequired($value, string $label): string
+{
+    if ($value === null || trim((string)$value) === '') {
+        return "Vui lòng nhập {$label}.";
+    }
+    return '';
+}
+
+/**
+ * Kiểm tra độ dài tối thiểu (dùng cho mật khẩu, tên...).
+ * Giá trị rỗng → hợp lệ (gọi kèm validateRequired nếu trường bắt buộc).
+ * @return string Lỗi tiếng Việt, hoặc "" nếu hợp lệ.
+ */
+function validateMinLength($value, int $minLength, string $label): string
+{
+    if ($value === null || $value === '') {
+        return '';
+    }
+    if (mb_strlen((string)$value) < $minLength) {
+        return "{$label} cần có ít nhất {$minLength} ký tự.";
+    }
+    return '';
+}
+
+/**
+ * Kiểm tra định dạng email. Theo database.sql, KHACHHANG.Email được phép NULL
+ * nên email rỗng được coi là hợp lệ (trường bắt buộc thì gọi kèm validateRequired).
+ * @return string Lỗi tiếng Việt, hoặc "" nếu hợp lệ.
+ */
+function validateEmail($value, string $label = 'Email'): string
+{
+    if ($value === null || trim((string)$value) === '') {
+        return '';
+    }
+    if (!filter_var(trim((string)$value), FILTER_VALIDATE_EMAIL)) {
+        return "{$label} không hợp lệ (VD: ten@gmail.com).";
+    }
+    return '';
+}
+
+/**
+ * Kiểm tra số điện thoại Việt Nam: bắt đầu bằng 0, tổng 10–11 chữ số
+ * (di động 10 số: 0905123456 – bàn: 02838753443).
+ * Số điện thoại luôn bắt buộc theo database.sql (NOT NULL, UNIQUE).
+ * @return string Lỗi tiếng Việt, hoặc "" nếu hợp lệ.
+ */
+function validatePhone($value, string $label = 'Số điện thoại'): string
+{
+    $value = trim((string)$value);
+    if ($value === '') {
+        return "Vui lòng nhập {$label}.";
+    }
+    if (!preg_match('/^0[0-9]{9,10}$/', $value)) {
+        return "{$label} không hợp lệ (VD: 0905123456).";
+    }
+    return '';
+}
+
+/**
+ * Kiểm tra số nguyên dương (số lượng, ...).
+ * @return string Lỗi tiếng Việt, hoặc "" nếu hợp lệ.
+ */
+function validatePositiveInt($value, string $label): string
+{
+    if ($value === null || trim((string)$value) === '') {
+        return "Vui lòng nhập {$label}.";
+    }
+    $int = filter_var($value, FILTER_VALIDATE_INT);
+    if ($int === false || $int <= 0) {
+        return "{$label} phải là số nguyên lớn hơn 0.";
+    }
+    return '';
+}
+
+/**
+ * Kiểm tra số tiền lớn hơn hoặc bằng 0.
+ * @return string Lỗi tiếng Việt, hoặc "" nếu hợp lệ.
+ */
+function validateAmount($value, string $label): string
+{
+    if ($value === null || trim((string)$value) === '') {
+        return "Vui lòng nhập {$label}.";
+    }
+    if (!is_numeric($value) || (float)$value < 0) {
+        return "{$label} phải là số lớn hơn hoặc bằng 0.";
+    }
+    return '';
+}

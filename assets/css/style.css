@@ -1,0 +1,495 @@
+/* ============================================================
+   assets/css/style.css – Giao diện Client (Storefront)
+   Nhận diện Biti's Store & Online – Cửa hàng Huế 2
+   Bảng màu: Xanh Biti's #0052B4 / Cam CTA #F26522 / Xanh lá #198754
+   ============================================================ */
+
+/* ---------- 1. Biến CSS dùng chung ---------- */
+:root {
+    --bs-primary: #0052B4;
+    --bs-primary-hover: #003D8A;
+    --bs-accent: #F26522;
+    --bs-success: #198754;
+    --bs-danger: #C0392B;
+    --bs-bg: #F4F7FB;
+    --bs-auth-bg: #EDF2F8;
+    --bs-card-bg: #FFFFFF;
+    --bs-border: #E5EAF2;
+    --bs-text: #1F2937;
+    --bs-text-muted: #6B7280;
+    --bs-radius-card: 12px;
+    --bs-radius-banner: 16px;
+    --bs-shadow-soft: 0 1px 3px rgba(16, 24, 40, 0.06);
+    --bs-shadow-hover: 0 12px 24px rgba(16, 24, 40, 0.12);
+}
+
+/* ---------- 2. Tổng quan ---------- */
+body {
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--bs-bg);
+    color: var(--bs-text);
+    font-size: 16px;
+}
+
+a {
+    text-decoration: none;
+}
+
+/* Đồng bộ màu primary của Bootstrap với xanh Biti's */
+.text-primary {
+    color: var(--bs-primary) !important;
+}
+
+.btn-primary {
+    background-color: var(--bs-primary);
+    border-color: var(--bs-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: var(--bs-primary-hover);
+    border-color: var(--bs-primary-hover);
+}
+
+/* Nút chính (xanh Biti's) */
+.btn-bitis {
+    background-color: var(--bs-primary);
+    border: 1px solid var(--bs-primary);
+    color: #FFFFFF;
+    font-weight: 600;
+    border-radius: 8px;
+    padding: 0.5rem 1.25rem;
+}
+
+.btn-bitis:hover,
+.btn-bitis:focus {
+    background-color: var(--bs-primary-hover);
+    border-color: var(--bs-primary-hover);
+    color: #FFFFFF;
+}
+
+/* Nút CTA / Thanh toán / Đổi trả (cam nổi bật) */
+.btn-cta {
+    background-color: var(--bs-accent);
+    border: 1px solid var(--bs-accent);
+    color: #FFFFFF;
+    font-weight: 600;
+    border-radius: 8px;
+    padding: 0.5rem 1.25rem;
+}
+
+.btn-cta:hover,
+.btn-cta:focus {
+    filter: brightness(0.9);
+    color: #FFFFFF;
+}
+
+.section-title {
+    font-weight: 800;
+    font-size: 1.35rem;
+    color: var(--bs-text);
+    margin-bottom: 20px;
+}
+
+/* ---------- 3. Navbar Client ---------- */
+.client-navbar {
+    background-color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+}
+
+.client-navbar .navbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-right: 1.5rem;
+}
+
+.brand-badge {
+    background-color: var(--bs-primary);
+    color: #FFFFFF;
+    font-weight: 800;
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    padding: 0.3rem 0.65rem;
+    border-radius: 8px;
+    display: inline-block;
+}
+
+.brand-store {
+    color: var(--bs-text);
+    font-weight: 700;
+    font-size: 0.85rem;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+}
+
+.nav-link-client {
+    color: #374151 !important;
+    font-weight: 600;
+    font-size: 0.95rem;
+    border-radius: 8px;
+    padding: 0.45rem 0.85rem !important;
+    margin-right: 0.15rem;
+}
+
+.nav-link-client:hover {
+    color: var(--bs-primary) !important;
+    background-color: #F4F7FB;
+}
+
+.nav-link-client.active {
+    color: var(--bs-primary) !important;
+    background-color: #EAF2FD;
+}
+
+.cart-link {
+    position: relative;
+    color: var(--bs-text);
+    font-weight: 600;
+    padding: 0.4rem 0.6rem;
+    border-radius: 8px;
+}
+
+.cart-link:hover {
+    color: var(--bs-primary);
+    background-color: #F4F7FB;
+}
+
+.cart-badge {
+    position: absolute;
+    top: -6px;
+    right: -8px;
+    background-color: var(--bs-accent);
+    color: #FFFFFF;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1;
+    min-width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    border-radius: 50rem;
+    border: 2px solid #FFFFFF;
+}
+
+.btn-login-outline {
+    border: 1.5px solid var(--bs-primary);
+    color: var(--bs-primary);
+    font-weight: 600;
+    border-radius: 8px;
+    background-color: #FFFFFF;
+}
+
+.btn-login-outline:hover {
+    background-color: var(--bs-primary);
+    color: #FFFFFF;
+}
+
+.user-greeting {
+    color: var(--bs-text);
+    font-weight: 600;
+    font-size: 0.95rem;
+    padding: 0.35rem 0.6rem;
+    border-radius: 8px;
+}
+
+.user-greeting:hover {
+    background-color: #F4F7FB;
+    color: var(--bs-primary);
+}
+
+.client-navbar .dropdown-menu {
+    border: 1px solid var(--bs-border);
+    border-radius: var(--bs-radius-card);
+    box-shadow: var(--bs-shadow-soft);
+    padding: 0.4rem;
+}
+
+.client-navbar .dropdown-item {
+    border-radius: 8px;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.925rem;
+}
+
+.client-navbar .dropdown-item:hover {
+    background-color: #EAF2FD;
+    color: var(--bs-primary);
+}
+
+/* ---------- 4. Banner Hero ---------- */
+.hero-banner {
+    background: linear-gradient(135deg, var(--bs-primary) 0%, var(--bs-primary-hover) 100%);
+    color: #FFFFFF;
+    border-radius: var(--bs-radius-banner);
+    padding: 48px 40px;
+    margin-top: 24px;
+    position: relative;
+    overflow: hidden;
+}
+
+.hero-banner::after {
+    content: "";
+    position: absolute;
+    right: -60px;
+    top: -60px;
+    width: 220px;
+    height: 220px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border-radius: 50%;
+}
+
+.hero-banner h1 {
+    font-weight: 800;
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+}
+
+.hero-banner p {
+    opacity: 0.92;
+    margin-bottom: 1.25rem;
+}
+
+.hero-banner .btn-cta {
+    border-radius: 50rem;
+    padding: 0.6rem 1.75rem;
+    position: relative;
+    z-index: 1;
+}
+
+/* ---------- 5. Card sản phẩm ---------- */
+.product-card {
+    background-color: var(--bs-card-bg);
+    border: 1px solid var(--bs-border);
+    border-radius: var(--bs-radius-card);
+    overflow: hidden;
+    height: 100%;
+    box-shadow: var(--bs-shadow-soft);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.product-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--bs-shadow-hover);
+}
+
+.product-card .product-img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background-color: #F4F7FB;
+    display: block;
+}
+
+.product-card .card-body {
+    padding: 16px;
+}
+
+.product-name {
+    font-weight: 600;
+    font-size: 0.975rem;
+    color: var(--bs-text);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.6em;
+}
+
+.product-meta {
+    font-size: 0.8rem;
+    color: var(--bs-text-muted);
+}
+
+.product-price {
+    color: var(--bs-primary);
+    font-weight: 800;
+    font-size: 1.05rem;
+}
+
+.product-sku {
+    font-size: 0.75rem;
+    color: var(--bs-text-muted);
+    font-family: ui-monospace, "Consolas", monospace;
+}
+
+.stock-available {
+    color: var(--bs-success);
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.stock-out {
+    color: var(--bs-danger);
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+/* ---------- 6. Nút chọn Size / Màu (pill) ---------- */
+.option-label {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--bs-text);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.5rem;
+}
+
+.btn-pill-option {
+    border: 1px solid #CBD5E1;
+    background-color: #FFFFFF;
+    color: var(--bs-text);
+    border-radius: 50rem;
+    padding: 0.4rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin: 0 0.35rem 0.35rem 0;
+    transition: all 0.15s ease;
+}
+
+.btn-pill-option:hover {
+    border-color: var(--bs-primary);
+    color: var(--bs-primary);
+}
+
+.btn-pill-option.active {
+    background-color: var(--bs-primary);
+    border-color: var(--bs-primary);
+    color: #FFFFFF;
+}
+
+.btn-pill-option:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    text-decoration: line-through;
+}
+
+/* ---------- 7. Card đăng nhập / đăng ký ---------- */
+.auth-page {
+    background-color: var(--bs-auth-bg);
+    min-height: calc(100vh - 72px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 16px;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 480px;
+    background-color: var(--bs-card-bg);
+    border: 1px solid var(--bs-border);
+    border-radius: var(--bs-radius-card);
+    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.08);
+    padding: 32px;
+}
+
+.auth-card--wide {
+    max-width: 540px;
+}
+
+.auth-brand {
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+.auth-brand .brand-badge {
+    font-size: 1.15rem;
+    padding: 0.4rem 0.9rem;
+}
+
+.auth-title {
+    font-weight: 800;
+    font-size: 1.35rem;
+    color: var(--bs-text);
+    text-align: center;
+    margin-bottom: 0.35rem;
+}
+
+.auth-subtitle {
+    color: var(--bs-text-muted);
+    font-size: 0.925rem;
+    text-align: center;
+    margin-bottom: 1.5rem;
+}
+
+.auth-card .form-label {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.auth-card .form-control {
+    border-radius: 8px;
+    border-color: #D7DEE9;
+    padding: 0.6rem 0.85rem;
+}
+
+.auth-card .form-control:focus {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0 0 0.2rem rgba(0, 82, 180, 0.15);
+}
+
+.auth-link {
+    color: var(--bs-primary);
+    font-weight: 600;
+}
+
+.auth-link:hover {
+    color: var(--bs-primary-hover);
+}
+
+.auth-divider {
+    text-align: center;
+    color: var(--bs-text-muted);
+    font-size: 0.85rem;
+    margin-top: 1.25rem;
+}
+
+/* ---------- 8. Footer Client ---------- */
+.client-footer {
+    background-color: #FFFFFF;
+    border-top: 1px solid var(--bs-border);
+    margin-top: 56px;
+    padding: 32px 0 24px;
+    color: var(--bs-text-muted);
+    font-size: 0.925rem;
+}
+
+.footer-store-name {
+    font-weight: 700;
+    color: var(--bs-text);
+}
+
+.footer-link {
+    color: var(--bs-text-muted);
+    font-weight: 500;
+}
+
+.footer-link:hover {
+    color: var(--bs-primary);
+}
+
+.footer-copy {
+    border-top: 1px solid var(--bs-border);
+    margin-top: 20px;
+    padding-top: 16px;
+    font-size: 0.85rem;
+}
+
+/* ---------- 9. Responsive ---------- */
+@media (max-width: 767.98px) {
+    .hero-banner {
+        padding: 32px 24px;
+    }
+
+    .hero-banner h1 {
+        font-size: 1.5rem;
+    }
+
+    .brand-store {
+        display: none;
+    }
+}

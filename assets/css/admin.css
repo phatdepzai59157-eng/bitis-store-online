@@ -1,0 +1,401 @@
+/* ============================================================
+   assets/css/admin.css – Giao diện Quản trị (Admin)
+   Layout 2 cột cố định: Sidebar 250px + Nội dung nền #F4F7FB
+   Nhận diện Biti's Store & Online – Cửa hàng Huế 2
+   ============================================================ */
+
+/* ---------- 1. Biến CSS dùng chung ---------- */
+:root {
+    --bs-primary: #0052B4;
+    --bs-primary-hover: #003D8A;
+    --bs-accent: #F26522;
+    --bs-success: #198754;
+    --bs-danger: #C0392B;
+    --bs-bg: #F4F7FB;
+    --bs-card-bg: #FFFFFF;
+    --bs-border: #E5EAF2;
+    --bs-text: #1F2937;
+    --bs-text-muted: #6B7280;
+    --bs-radius-card: 12px;
+    --bs-shadow-soft: 0 1px 3px rgba(16, 24, 40, 0.06);
+    --bs-shadow-hover: 0 12px 24px rgba(16, 24, 40, 0.12);
+}
+
+/* ---------- 2. Layout 2 cột ---------- */
+.admin-body {
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--bs-bg);
+    color: var(--bs-text);
+    margin: 0;
+    font-size: 16px;
+}
+
+.admin-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* Sidebar trái cố định 250px */
+.admin-sidebar {
+    width: 250px;
+    flex: 0 0 250px;
+    background-color: var(--bs-card-bg);
+    border-right: 1px solid var(--bs-border);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Vùng nội dung chính bên phải */
+.admin-content {
+    flex: 1;
+    min-width: 0;
+    background-color: var(--bs-bg);
+    padding: 24px;
+}
+
+.admin-page-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--bs-text);
+    margin-bottom: 20px;
+}
+
+/* ---------- 3. Đầu sidebar: Logo ---------- */
+.admin-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 18px 16px;
+    border-bottom: 1px solid var(--bs-border);
+    font-weight: 800;
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+    color: var(--bs-text);
+}
+
+.admin-brand .brand-badge {
+    background-color: var(--bs-primary);
+    color: #FFFFFF;
+    font-weight: 800;
+    padding: 0.3rem 0.6rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+}
+
+.admin-brand .brand-admin-text {
+    color: var(--bs-primary);
+}
+
+/* ---------- 4. Menu sidebar ---------- */
+.admin-menu {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+}
+
+.admin-menu-section {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #9CA3AF;
+    margin: 16px 8px 6px;
+}
+
+.admin-menu-section:first-child {
+    margin-top: 4px;
+}
+
+.admin-menu-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 4px;
+    border-radius: 8px;
+    color: #374151;
+    font-size: 0.925rem;
+    font-weight: 500;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-menu-link .menu-icon {
+    font-size: 1.05rem;
+    width: 20px;
+    text-align: center;
+}
+
+.admin-menu-link:hover {
+    background-color: #F4F7FB;
+    color: var(--bs-primary);
+}
+
+/* Mục menu đang active: nền xanh #0052B4, chữ trắng, bo góc 8px */
+.admin-menu-link.active {
+    background-color: var(--bs-primary);
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.admin-menu-link.active:hover {
+    background-color: var(--bs-primary-hover);
+    color: #FFFFFF;
+}
+
+/* ---------- 5. Chân sidebar: Storefront, Đăng xuất, Thẻ nhân viên ---------- */
+.admin-sidebar-footer {
+    border-top: 1px solid var(--bs-border);
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.admin-storefront-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1.5px solid var(--bs-primary);
+    color: var(--bs-primary);
+    background-color: #FFFFFF;
+    font-weight: 600;
+    font-size: 0.9rem;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+}
+
+.admin-storefront-btn:hover {
+    background-color: var(--bs-primary);
+    color: #FFFFFF;
+}
+
+.admin-logout-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--bs-text-muted);
+    font-size: 0.9rem;
+    font-weight: 500;
+    padding: 0.35rem 0.5rem;
+    border-radius: 8px;
+}
+
+.admin-logout-link:hover {
+    color: var(--bs-danger);
+    background-color: #FDECEC;
+}
+
+.staff-card {
+    background-color: #F4F7FB;
+    border: 1px solid var(--bs-border);
+    border-radius: var(--bs-radius-card);
+    padding: 10px 12px;
+    font-size: 0.85rem;
+}
+
+.staff-card .staff-name {
+    font-weight: 700;
+    color: var(--bs-text);
+    margin-bottom: 2px;
+}
+
+.staff-card .staff-meta {
+    color: var(--bs-text-muted);
+    font-size: 0.8rem;
+}
+
+/* ---------- 6. Thẻ KPI Dashboard (4 thẻ, viền trái màu nhấn) ---------- */
+.kpi-card {
+    background-color: var(--bs-card-bg);
+    border: 1px solid var(--bs-border);
+    border-left: 4px solid var(--bs-primary);
+    border-radius: var(--bs-radius-card);
+    box-shadow: var(--bs-shadow-soft);
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 100%;
+}
+
+.kpi-card--orange {
+    border-left-color: var(--bs-accent);
+}
+
+.kpi-card--green {
+    border-left-color: var(--bs-success);
+}
+
+.kpi-card--navy {
+    border-left-color: var(--bs-primary-hover);
+}
+
+.kpi-info .kpi-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--bs-text-muted);
+    margin-bottom: 4px;
+}
+
+.kpi-info .kpi-value {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--bs-text);
+    line-height: 1.2;
+}
+
+.kpi-info .kpi-sub {
+    font-size: 0.8rem;
+    color: var(--bs-text-muted);
+    margin-top: 2px;
+}
+
+.kpi-icon {
+    width: 46px;
+    height: 46px;
+    flex: 0 0 46px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    background-color: #EAF2FD;
+    color: var(--bs-primary);
+}
+
+.kpi-card--orange .kpi-icon {
+    background-color: #FFF1E6;
+    color: var(--bs-accent);
+}
+
+.kpi-card--green .kpi-icon {
+    background-color: #E6F4EC;
+    color: var(--bs-success);
+}
+
+.kpi-card--navy .kpi-icon {
+    background-color: #E7EEF9;
+    color: var(--bs-primary-hover);
+}
+
+/* ---------- 7. Bảng dữ liệu ---------- */
+.admin-table {
+    background-color: var(--bs-card-bg);
+    border: 1px solid var(--bs-border);
+    border-radius: var(--bs-radius-card);
+    box-shadow: var(--bs-shadow-soft);
+    overflow: hidden;
+}
+
+.admin-table table {
+    margin-bottom: 0;
+}
+
+.admin-table thead th {
+    background-color: #F4F7FB;
+    border-bottom: 1px solid var(--bs-border);
+    color: var(--bs-text-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.8rem 0.9rem;
+    white-space: nowrap;
+}
+
+.admin-table tbody td {
+    border-top: 1px solid #EFF2F7;
+    padding: 0.75rem 0.9rem;
+    vertical-align: middle;
+    font-size: 0.925rem;
+}
+
+.admin-table tbody tr:hover {
+    background-color: #FAFBFD;
+}
+
+/* ---------- 8. Badge trạng thái (pill bo tròn) ---------- */
+.badge-status {
+    display: inline-block;
+    border-radius: 50rem;
+    font-weight: 600;
+    font-size: 0.78rem;
+    padding: 0.35em 0.9em;
+    white-space: nowrap;
+}
+
+/* Xanh dương: Đã xác nhận, Đang giao, Đã nhập kho */
+.badge-status--primary {
+    background-color: #E7F0FD;
+    color: var(--bs-primary);
+}
+
+/* Xanh lá: Hoàn thành, Đã thanh toán, Sẵn hàng */
+.badge-status--success {
+    background-color: #E6F4EC;
+    color: var(--bs-success);
+}
+
+/* Cam: Chờ xác nhận, Đang kiểm, Chưa thanh toán */
+.badge-status--warning {
+    background-color: #FFF1E6;
+    color: var(--bs-accent);
+}
+
+/* Đỏ: Đã hủy, Hết hàng */
+.badge-status--danger {
+    background-color: #FDECEC;
+    color: var(--bs-danger);
+}
+
+/* Xám: Trạng thái trung tính */
+.badge-status--muted {
+    background-color: #EEF1F6;
+    color: var(--bs-text-muted);
+}
+
+/* ---------- 9. Ô tìm kiếm & nút hành động ---------- */
+.admin-search {
+    border: 1px solid #D7DEE9;
+    border-radius: 8px;
+    padding: 0.55rem 0.9rem;
+    font-size: 0.925rem;
+    background-color: #FFFFFF;
+}
+
+.admin-search:focus {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0 0 0.2rem rgba(0, 82, 180, 0.15);
+    outline: none;
+}
+
+/* ---------- 10. Responsive ---------- */
+@media (max-width: 991.98px) {
+    .admin-layout {
+        flex-direction: column;
+    }
+
+    .admin-sidebar {
+        width: 100%;
+        flex: 0 0 auto;
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--bs-border);
+    }
+
+    .admin-menu {
+        max-height: 320px;
+    }
+
+    .admin-content {
+        padding: 16px;
+    }
+}
