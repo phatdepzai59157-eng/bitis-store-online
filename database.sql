@@ -374,20 +374,20 @@ INSERT INTO `DANHMUC` (`MaDM`, `TenDM`, `MoTa`, `TrangThai`) VALUES
 ('DM04', 'Giày Dép Trẻ Em', 'Giày sandal và giày thể thao dành cho bé trai, bé gái', 'Đang hiển thị'),
 ('DM05', 'Dép Quai Ngang & Dép Kẹp', 'Dép EVA nhẹ, chống trượt đi hằng ngày', 'Đang hiển thị');
 
--- 6. SANPHAM
+-- 6. SANPHAM (Đồng bộ tên, giá bán VAT thực tế từ bitis.com.vn)
 INSERT INTO `SANPHAM` (`MaSP`, `MaDM`, `TenSP`, `ThuongHieu`, `GiaBan`, `MoTa`, `TrangThai`) VALUES
-('SP001', 'DM01', 'Giày Thể Thao Nam Biti''s Hunter Street', 'Biti''s Hunter', 899000, 'Thiết kế đường phố trẻ trung, đế cao su bám tốt (đã gồm VAT 8%)', 'Đang bán'),
-('SP002', 'DM02', 'Giày Sandal Nữ Biti''s Quai Ngang', 'Biti''s', 369000, 'Quai dù chắc chắn, đế EVA êm ái chống trượt (đã gồm VAT 8%)', 'Đang bán'),
-('SP003', 'DM05', 'Dép Nữ Biti''s EVA Quai Ngang', 'Biti''s', 195000, 'Chất liệu EVA siêu nhẹ, thoáng chân (đã gồm VAT 8%)', 'Đang bán'),
-('SP004', 'DM05', 'Dép Nam Biti''s EVA Quai Ngang', 'Biti''s', 175000, 'Thiết kế tối giản, bền bỉ, chống thấm nước (đã gồm VAT 8%)', 'Đang bán'),
-('SP005', 'DM04', 'Giày Sandal Bé Gái Biti''s', 'Biti''s Kids', 334000, 'Quai dán tiện lợi, màu sắc tươi sáng cho bé (đã gồm VAT 8%)', 'Đang bán');
+('SP001', 'DM01', 'Giày Thể Thao Nam Biti''s Hunter Street HSM008602', 'Biti''s Hunter', 765000, 'Thiết kế đường phố trẻ trung, đế cao su bám tốt, phối màu hiện đại (đã gồm VAT)', 'Đang bán'),
+('SP002', 'DM02', 'Giày Sandal Nữ Biti''s Glowy BPW008988', 'Biti''s', 640000, 'Sandal nữ đế bánh mì cá tính, quai dán chắc chắn, êm chân (đã gồm VAT)', 'Đang bán'),
+('SP003', 'DM05', 'Dép Nữ Biti''s Quai Vải Kim Tuyến BXW030300', 'Biti''s', 225000, 'Quai vải kim tuyến ánh nhũ tinh tế, mặt dép ép hoa văn nổi, đế cao su bám tốt (đã gồm VAT)', 'Đang bán'),
+('SP004', 'DM05', 'Dép Nam Biti''s Quai Da BDM002777', 'Biti''s', 475000, 'Quai da bền đẹp dễ vệ sinh, đế cao su có rãnh tạo ma sát chống trượt (đã gồm VAT)', 'Đang bán'),
+('SP005', 'DM04', 'Giày Sandal Bé Gái Biti''s Lovely BEG007700', 'Biti''s Kids', 360000, 'Thiết kế đính hoa dễ thương, quai dán tiện lợi, đế êm nhẹ cho bé (đã gồm VAT)', 'Đang bán');
 
--- 7. MAUSAC
+-- 7. MAUSAC (Cập nhật đúng màu thực tế của 5 sản phẩm)
 INSERT INTO `MAUSAC` (`MaMau`, `TenMau`) VALUES
 ('M01', 'Đen'),
 ('M02', 'Trắng'),
-('M03', 'Cam'),
-('M04', 'Xanh Navy');
+('M03', 'Xanh Lá Cây'),
+('M04', 'Nâu Đậm');
 
 -- 8. KICHTHUOC
 INSERT INTO `KICHTHUOC` (`MaKT`, `TenKT`) VALUES
@@ -397,47 +397,45 @@ INSERT INTO `KICHTHUOC` (`MaKT`, `TenKT`) VALUES
 ('S39', '39'),
 ('S40', '40');
 
--- 9. BIENTHE_SANPHAM (Đồng bộ tồn BT006 trừ 2 đôi đang giữ cho DH002, chuẩn hóa SKU BT003, thêm BT007 size S38)
+-- 9. BIENTHE_SANPHAM (Đồng bộ mã SKU chuẩn Biti's & tồn kho)
 INSERT INTO `BIENTHE_SANPHAM` (`MaBienThe`, `MaSP`, `MaMau`, `MaKT`, `MaSKU`, `SoLuongTon`) VALUES
-('BT001', 'SP004', 'M01', 'S39', 'BEM003200DEN39', 48),
-('BT002', 'SP003', 'M01', 'S39', 'BEW003600DEN39', 39),
-('BT003', 'SP002', 'M01', 'S37', 'BEW006600DEN37', 29),
-('BT004', 'SP005', 'M03', 'S34', 'BEG005600CAM34', 30),
-('BT005', 'SP001', 'M02', 'S40', 'DSM075033TRG40', 20),
-('BT006', 'SP001', 'M01', 'S39', 'DSM075033DEN39', 18),
-('BT007', 'SP002', 'M02', 'S38', 'BEW006600TRG38', 15);
+('BT001', 'SP004', 'M04', 'S39', 'BDM002777NAD39', 48),
+('BT002', 'SP003', 'M01', 'S39', 'BXW030300DEN39', 39),
+('BT003', 'SP002', 'M01', 'S37', 'BPW008988DEF37', 29),
+('BT004', 'SP005', 'M03', 'S34', 'BEG007700XLC34', 30),
+('BT005', 'SP001', 'M02', 'S40', 'HSM008602TRG40', 20),
+('BT006', 'SP001', 'M04', 'S39', 'HSM008602NAD39', 18),
+('BT007', 'SP002', 'M01', 'S38', 'BPW008988DEF38', 15);
 
--- 10. HINHANH_SANPHAM
+-- 10. HINHANH_SANPHAM (Trỏ đúng 6 file ảnh thật)
 INSERT INTO `HINHANH_SANPHAM` (`MaHinhAnh`, `MaSP`, `MaMau`, `DuongDanAnh`, `LaAnhDaiDien`) VALUES
-('HA001', 'SP001', 'M02', 'assets/images/products/hunter_street_trang.jpg', 1),
-('HA002', 'SP001', 'M01', 'assets/images/products/hunter_street_den.jpg', 0),
-('HA003', 'SP002', 'M01', 'assets/images/products/sandal_nu_den.jpg', 1),
-('HA004', 'SP003', 'M01', 'assets/images/products/dep_nu_den.jpg', 1),
-('HA005', 'SP004', 'M01', 'assets/images/products/dep_nam_den.jpg', 1),
-('HA006', 'SP005', 'M03', 'assets/images/products/sandal_begai_cam.jpg', 1),
-('HA007', 'SP002', 'M02', 'assets/images/products/sandal_nu_trang.jpg', 0);
-
+('HA001', 'SP001', 'M02', 'assets/images/products/hsm008602_trang.jpg', 1),
+('HA002', 'SP001', 'M04', 'assets/images/products/hsm008602_naudam.jpg', 0),
+('HA003', 'SP002', 'M01', 'assets/images/products/bpw008988_den.jpg', 1),
+('HA004', 'SP003', 'M01', 'assets/images/products/bxw030300_den.jpg', 1),
+('HA005', 'SP004', 'M04', 'assets/images/products/bdm002777_naudam.jpg', 1),
+('HA006', 'SP005', 'M03', 'assets/images/products/beg007700_xanhlacay.jpg', 1);
 -- 11. NHACUNGCAP
 INSERT INTO `NHACUNGCAP` (`MaNCC`, `TenNCC`, `SoDienThoai`, `Email`, `DiaChi`, `TrangThai`) VALUES
 ('NCC01', 'Công ty TNHH SX HTD Bình Tiên (Kho Tổng Biti''s)', '02838753443', 'khotong@bitis.com.vn', '22 Lý Chiêu Hoàng, P.10, Q.6, TP.HCM', 'Đang hợp tác'),
 ('NCC02', 'Chi nhánh Phân phối Biti''s Miền Trung', '02363821999', 'mientrung@bitis.com.vn', '185 Nguyễn Văn Linh, Q. Thanh Khê, TP. Đà Nẵng', 'Đang hợp tác');
 
--- 12. PHIEUNHAP
+-- 12. PHIEUNHAP (Cập nhật tổng tiền nhập tương ứng giá nhập mới)
 INSERT INTO `PHIEUNHAP` (`MaPN`, `MaNCC`, `MaNV`, `NgayNhap`, `TongTienNhap`, `GhiChu`, `TrangThai`) VALUES
-('PN001', 'NCC01', 'NV001', '2026-10-15 08:30:00', 10300000, 'Nhập lô dép EVA nam nữ đợt 1', 'Đã nhập kho'),
-('PN002', 'NCC01', 'NV003', '2026-10-20 14:00:00', 13200000, 'Nhập lô sandal nữ và sandal trẻ em', 'Đã nhập kho'),
-('PN003', 'NCC02', 'NV003', '2026-11-01 09:00:00', 22000000, 'Nhập bổ sung dòng Hunter Street', 'Đã nhập kho'),
-('PN004', 'NCC02', 'NV003', '2026-11-05 10:00:00', 3450000, 'Nhập bổ sung Sandal Nữ size 38 màu Trắng', 'Đã nhập kho');
+('PN001', 'NCC01', 'NV001', '2026-10-15 08:30:00', 20600000, 'Nhập lô dép nam nữ đợt 1', 'Đã nhập kho'),
+('PN002', 'NCC01', 'NV003', '2026-10-20 14:00:00', 18600000, 'Nhập lô sandal nữ Glowy và sandal bé gái Lovely', 'Đã nhập kho'),
+('PN003', 'NCC02', 'NV003', '2026-11-01 09:00:00', 19200000, 'Nhập bổ sung dòng Hunter Street HSM008602', 'Đã nhập kho'),
+('PN004', 'NCC02', 'NV003', '2026-11-05 10:00:00', 6000000, 'Nhập bổ sung Sandal Nữ Glowy size 38 màu Đen', 'Đã nhập kho');
 
 -- 13. CHITIETPHIEUNHAP
 INSERT INTO `CHITIETPHIEUNHAP` (`MaCTPN`, `MaPN`, `MaBienThe`, `SoLuongNhap`, `DonGiaNhap`) VALUES
-('CTPN001', 'PN001', 'BT001', 50, 110000),
-('CTPN002', 'PN001', 'BT002', 40, 120000),
-('CTPN003', 'PN002', 'BT003', 30, 230000),
-('CTPN004', 'PN002', 'BT004', 30, 210000),
-('CTPN005', 'PN003', 'BT005', 20, 550000),
-('CTPN006', 'PN003', 'BT006', 20, 550000),
-('CTPN007', 'PN004', 'BT007', 15, 230000);
+('CTPN001', 'PN001', 'BT001', 50, 300000),
+('CTPN002', 'PN001', 'BT002', 40, 140000),
+('CTPN003', 'PN002', 'BT003', 30, 400000),
+('CTPN004', 'PN002', 'BT004', 30, 220000),
+('CTPN005', 'PN003', 'BT005', 20, 480000),
+('CTPN006', 'PN003', 'BT006', 20, 480000),
+('CTPN007', 'PN004', 'BT007', 15, 400000);
 
 -- 14. PHIEUKIEMKE
 INSERT INTO `PHIEUKIEMKE` (`MaPKK`, `MaNV`, `NgayKiemKe`, `GhiChu`, `TrangThai`) VALUES
@@ -464,37 +462,36 @@ INSERT INTO `KHUYENMAI` (`MaKM`, `MaCode`, `TenChuongTrinh`, `LoaiGiam`, `GiaTri
 ('KM001', 'BITIS50K', 'Ưu đãi 50.000đ hóa đơn tại quầy', 'SoTien', 50000, '2026-10-20', '2026-12-31', 'Còn hiệu lực'),
 ('KM002', 'BITIS10', 'Giảm 10% Mua Sắm Trực Tuyến', 'PhanTram', 10, '2026-11-01', '2026-12-31', 'Còn hiệu lực'),
 ('KM003', 'SUMMER30', 'Giảm 30.000đ chào hè Biti''s', 'SoTien', 30000, '2026-06-01', '2026-08-31', 'Hết hạn');
-
--- 18. HOADON
+-- 18. HOADON (Cập nhật tổng tiền khớp giá bán thực tế & khuyến mãi)
 INSERT INTO `HOADON` (`MaHD`, `MaKH`, `MaNV`, `MaKM`, `NgayLap`, `LoaiHoaDon`, `DiaChiGiaoHang`, `TongTien`, `TienKhachTra`, `TrangThai`) VALUES
-('HD001', NULL, 'NV002', 'KM001', '2026-10-29 20:30:00', 'Tại quầy', NULL, 320000, 350000, 'Hoàn thành'),
-('HD002', NULL, 'NV002', NULL, '2026-11-10 14:23:00', 'Tại quầy', NULL, 369000, 369000, 'Hoàn thành'),
-('HD003', 'KH001', 'NV002', NULL, '2026-11-17 12:45:00', 'Tại quầy', NULL, 334000, 350000, 'Hoàn thành'),
-('DH001', 'KH002', 'NV004', 'KM002', '2026-11-20 10:15:00', 'Trực tuyến', '24 Trần Hưng Đạo, P. Phú Hòa, TP. Huế', 809100, NULL, 'Hoàn thành'),
-('DH002', 'KH003', NULL, NULL, '2026-11-28 09:00:00', 'Trực tuyến', '56 Bến Nghé, P. Phú Hội, TP. Huế', 1798000, NULL, 'Chờ xác nhận');
+('HD001', NULL, 'NV002', 'KM001', '2026-10-29 20:30:00', 'Tại quầy', NULL, 650000, 700000, 'Hoàn thành'),
+('HD002', NULL, 'NV002', NULL, '2026-11-10 14:23:00', 'Tại quầy', NULL, 640000, 640000, 'Hoàn thành'),
+('HD003', 'KH001', 'NV002', NULL, '2026-11-17 12:45:00', 'Tại quầy', NULL, 360000, 400000, 'Hoàn thành'),
+('DH001', 'KH002', 'NV004', 'KM002', '2026-11-20 10:15:00', 'Trực tuyến', '24 Trần Hưng Đạo, P. Phú Hòa, TP. Huế', 688500, NULL, 'Hoàn thành'),
+('DH002', 'KH003', NULL, NULL, '2026-11-28 09:00:00', 'Trực tuyến', '56 Bến Nghé, P. Phú Hội, TP. Huế', 1530000, NULL, 'Chờ xác nhận');
 
 -- 19. CHITIETHOADON
 INSERT INTO `CHITIETHOADON` (`MaCTHD`, `MaHD`, `MaBienThe`, `SoLuong`, `DonGia`, `ChietKhau`) VALUES
-('CTHD001', 'HD001', 'BT001', 1, 175000, 25000),
-('CTHD002', 'HD001', 'BT002', 1, 195000, 25000),
-('CTHD003', 'HD002', 'BT003', 1, 369000, 0),
-('CTHD004', 'HD003', 'BT004', 1, 334000, 0),
-('CTHD005', 'DH001', 'BT005', 1, 899000, 89900),
-('CTHD006', 'DH002', 'BT006', 2, 899000, 0);
+('CTHD001', 'HD001', 'BT001', 1, 475000, 25000),
+('CTHD002', 'HD001', 'BT002', 1, 225000, 25000),
+('CTHD003', 'HD002', 'BT003', 1, 640000, 0),
+('CTHD004', 'HD003', 'BT004', 1, 360000, 0),
+('CTHD005', 'DH001', 'BT005', 1, 765000, 76500),
+('CTHD006', 'DH002', 'BT006', 2, 765000, 0);
 
 -- 20. THANHTOAN
 INSERT INTO `THANHTOAN` (`MaTT`, `MaHD`, `PhuongThucTT`, `SoTien`, `NgayThanhToan`, `TrangThai`) VALUES
-('TT001', 'HD001', 'Tiền mặt', 320000, '2026-10-29 20:30:00', 'Đã thanh toán'),
-('TT002', 'HD002', 'Chuyển khoản', 369000, '2026-11-10 14:23:00', 'Đã thanh toán'),
-('TT003', 'HD003', 'Tiền mặt', 334000, '2026-11-17 12:45:00', 'Đã thanh toán'),
-('TT004', 'DH001', 'COD', 809100, '2026-11-22 14:30:00', 'Đã thanh toán'),
-('TT005', 'DH002', 'Chuyển khoản', 1798000, NULL, 'Chưa thanh toán');
+('TT001', 'HD001', 'Tiền mặt', 650000, '2026-10-29 20:30:00', 'Đã thanh toán'),
+('TT002', 'HD002', 'Chuyển khoản', 640000, '2026-11-10 14:23:00', 'Đã thanh toán'),
+('TT003', 'HD003', 'Tiền mặt', 360000, '2026-11-17 12:45:00', 'Đã thanh toán'),
+('TT004', 'DH001', 'COD', 688500, '2026-11-22 14:30:00', 'Đã thanh toán'),
+('TT005', 'DH002', 'Chuyển khoản', 1530000, NULL, 'Chưa thanh toán');
 
 -- 21. PHIEUDOITRA
 INSERT INTO `PHIEUDOITRA` (`MaPDT`, `MaHD`, `MaNV`, `NgayTiepNhan`, `LyDoChung`, `SoTienHoan`, `TrangThai`) VALUES
-('PDT001', 'HD002', 'NV002', '2026-11-15 15:00:00', 'Lỗi keo nhẹ ở quai, khách trả hàng hoàn tiền', 369000, 'Đã hoàn tất'),
-('PDT002', 'HD003', 'NV002', '2026-11-20 16:00:00', 'Bé mang rộng, trả hàng tại quầy để lập hóa đơn đổi size nhỏ hơn', 334000, 'Đã hoàn tất'),
-('PDT003', 'DH001', 'NV002', '2026-11-24 10:15:00', 'Khách đặt nhầm size 40, mang trực tiếp ra quầy trả hàng hoàn tiền', 809100, 'Đã hoàn tất');
+('PDT001', 'HD002', 'NV002', '2026-11-15 15:00:00', 'Lỗi keo nhẹ ở quai, khách trả hàng hoàn tiền', 640000, 'Đã hoàn tất'),
+('PDT002', 'HD003', 'NV002', '2026-11-20 16:00:00', 'Bé mang rộng, trả hàng tại quầy để lập hóa đơn đổi size nhỏ hơn', 360000, 'Đã hoàn tất'),
+('PDT003', 'DH001', 'NV002', '2026-11-24 10:15:00', 'Khách đặt nhầm size 40, mang trực tiếp ra quầy trả hàng hoàn tiền', 688500, 'Đã hoàn tất');
 
 -- 22. CHITIETDOITRA
 INSERT INTO `CHITIETDOITRA` (`MaCTDT`, `MaPDT`, `MaCTHD`, `SoLuongTra`, `TinhTrangSP`, `DuocNhapLaiKho`) VALUES
