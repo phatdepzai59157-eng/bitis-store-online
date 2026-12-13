@@ -56,53 +56,6 @@ $flashSuccess = $_SESSION['flash_success'] ?? '';
 $flashError   = $_SESSION['flash_error'] ?? '';
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 
-/* ------------------------------------------------------------
- * US07 – Mã khuyến mãi đã áp dụng (lưu ở $_SESSION['ma_khuyen_mai'])
- * Tính lại với TỔNG TIỀN MỚI của giỏ. Nếu mã hết hạn / không còn hợp lệ
- * thì tự gỡ khỏi giỏ để số tiền giảm không bao giờ bị sai.
- * ------------------------------------------------------------ */
-$appliedPromo   = $_SESSION['ma_khuyen_mai'] ?? null;
-$promoDiscount  = 0;
-$promoFinal     = $totalAmount;
-$promoLoaiText  = '';
-
-if ($appliedPromo !== null) {
-    if ($totalAmount <= 0) {
-        // Giỏ trống → không giữ mã khuyến mãi.
-        unset($_SESSION['ma_khuyen_mai']);
-        $appliedPromo = null;
-    } else {
-        $promoCode     = (string)($appliedPromo['MaCode'] ?? '');
-        $promoRecheck  = validatePromoCode($pdo, $promoCode, $totalAmount);
-
-        if ($promoRecheck['valid'] === true) {
-            $promoDiscount = (int)$promoRecheck['discount_amount'];
-            $promoFinal    = (int)$promoRecheck['final_total'];
-
-            $_SESSION['ma_khuyen_mai'] = array_merge($appliedPromo, [
-                'subtotal'        => $totalAmount,
-                'discount_amount' => $promoDiscount,
-                'final_total'     => $promoFinal,
-            ]);
-            $appliedPromo = $_SESSION['ma_khuyen_mai'];
-        } else {
-            // Mã không còn hiệu lực → gỡ khỏi giỏ và báo cho khách biết.
-            unset($_SESSION['ma_khuyen_mai']);
-            $appliedPromo  = null;
-            $promoDiscount = 0;
-            $promoFinal    = $totalAmount;
-            $flashError    = trim($flashError . ' Mã khuyến mãi "' . $promoCode
-                . '" đã được gỡ khỏi đơn hàng. ' . $promoRecheck['message']);
-        }
-    }
-}
-
-if ($appliedPromo !== null) {
-    $promoLoaiText = ($appliedPromo['LoaiGiam'] ?? '') === 'PhanTram'
-        ? 'Giảm ' . (int)($appliedPromo['GiaTriGiam'] ?? 0) . '%'
-        : 'Giảm ' . formatVND((int)($appliedPromo['GiaTriGiam'] ?? 0));
-}
-
 $pageTitle = 'Giỏ hàng – Biti\'s Store Huế 2';
 
 require_once __DIR__ . '/../includes/header_client.php';
@@ -268,62 +221,6 @@ require_once __DIR__ . '/../includes/header_client.php';
                         </tr>
                     </tfoot>
                 </table>
-            </div>
-
-            <!-- ========== KHUYẾN MÃI (US07) ========== -->
-            <div class="card border mt-3" id="promo_block">
-                <div class="card-body">
-                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        <i class="bi bi-ticket-perforated text-primary fs-5"></i>
-                        <span class="fw-semibold">Mã khuyến mãi</span>
-                        <span class="text-muted small">– áp dụng khi thanh toán</span>
-                    </div>
-
-                    <form id="promo_form" class="row g-2 align-items-center" autocomplete="off">
-                        <div class="col-sm-7 col-md-5">
-                            <label class="visually-hidden" for="ma_khuyen_mai">Mã khuyến mãi</label>
-                            <input type="text" class="form-control text-uppercase" id="ma_khuyen_mai"
-                                   name="ma_code" placeholder="VD: BITIS10"
-                                   maxlength="50" autocapitalize="characters" autocomplete="off">
-                        </div>
-                        <div class="col-auto">
-                            <button type="submit" class="btn btn-bitis" id="btn_ap_dung_ma">
-                                <i class="bi bi-check2-circle me-1"></i>Áp dụng mã
-                            </button>
-                        </div>
-                    </form>
-
-                    <!-- Thông báo lỗi / thành công do cart.js hiển thị -->
-                    <div id="promo_feedback" class="mt-2" aria-live="polite"></div>
-
-                    <!-- Kết quả áp dụng (hiện khi mã hợp lệ) -->
-                    <div id="promo_result" class="mt-2 border-top pt-2<?= $appliedPromo !== null ? '' : ' d-none' ?>"
-                         <?php if ($appliedPromo !== null): ?>
-                             data-code="<?= e($appliedPromo['MaCode'] ?? '') ?>"
-                         <?php endif; ?>>
-                        <div class="d-flex flex-wrap justify-content-between gap-1 small">
-                            <span class="text-muted">
-                                Mã <strong id="promo_ma_ap_dung"><?= e($appliedPromo['MaCode'] ?? '') ?></strong>
-                                – <span id="promo_ten"><?= e($appliedPromo['TenChuongTrinh'] ?? '') ?></span>
-                                (<span id="promo_loai"><?= e($promoLoaiText) ?></span>)
-                            </span>
-                            <span id="promo_giam" class="text-success fw-bold">
-                                -<?= e(formatVND($promoDiscount)) ?>
-                            </span>
-                        </div>
-                        <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mt-1">
-                            <span class="fw-semibold">Tổng tiền thanh toán</span>
-                            <span id="promo_tong" class="fs-5 fw-bold text-primary">
-                                <?= e(formatVND($promoFinal)) ?>
-                            </span>
-                        </div>
-                        <div class="form-text">
-                            Giá đã bao gồm thuế GTGT 8%. Tổng tạm tính
-                            <?= e(formatVND($totalAmount)) ?> − khuyến mãi
-                            <?= e(formatVND($promoDiscount)) ?>.
-                        </div>
-                    </div>
-                </div>
             </div>
 
             <!-- ========== THAO TÁC CUỐI ========== -->
