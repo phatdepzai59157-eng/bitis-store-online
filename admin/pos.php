@@ -223,29 +223,24 @@ require __DIR__ . '/../includes/header_admin.php';
                 <!-- Cột trái: ô quét / tìm mã SKU -->
                 <div class="col-lg-4 pos-search-field">
                     <label class="form-label fw-bold mb-2" for="pos-sku-search">
-                        <i class="bi bi-upc-scan me-1"></i>Quét mã SKU / Tìm sản phẩm
+                        <i class="bi bi-upc-scan me-1"></i>Quét mã sản phẩm / Tìm sản phẩm
                     </label>
                     <input type="text" id="pos-sku-search" class="form-control form-control-lg"
                            placeholder='VD: BEG005600CAM34 hoặc "sandal"...' autocomplete="off" autofocus>
                     <div id="pos-sku-results" class="pos-search-results" style="display:none"></div>
-                    <div class="form-text mt-2 mb-0">
-                        Quét / nhập mã SKU để tìm, hoặc <strong>bấm 1 ô sản phẩm</strong>
-                        bên phải để thêm ngay vào giỏ.
-                    </div>
                 </div>
 
                 <!-- Cột phải: lưới sản phẩm / SKU chọn nhanh bằng click -->
                 <div class="col-lg-8">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                         <span class="fw-bold mb-0">
-                            <i class="bi bi-grid-3x3-gap me-1"></i>Chọn nhanh
+                            <i class="bi bi-grid-3x3-gap me-1"></i>Gợi ý bán nhanh
                         </span>
-                        <small class="text-muted"><?= count($quickSkus) ?> SKU còn hàng</small>
                     </div>
 
                     <?php if ($quickSkus === []): ?>
                         <div class="text-muted small border rounded p-3 text-center">
-                            Chưa có SKU nào còn hàng để chọn nhanh.
+                            Chưa có sản phẩm nào còn hàng để chọn nhanh.
                         </div>
                     <?php else: ?>
                         <div id="pos-quick-grid" class="pos-quick-grid">
@@ -253,11 +248,10 @@ require __DIR__ . '/../includes/header_admin.php';
                                 <button type="button"
                                         class="pos-quick-item"
                                         data-idx="<?= (int)$quickIdx ?>"
-                                        title="Thêm <?= e($sku['TenSP']) ?> (<?= e($sku['MaSKU']) ?>) vào giỏ">
+                                        title="Thêm <?= e($sku['TenSP']) ?> vào giỏ">
                                     <span class="pos-quick-name"><?= e($sku['TenSP']) ?></span>
-                                    <span class="pos-quick-sku"><?= e($sku['MaSKU']) ?></span>
                                     <span class="pos-quick-meta">
-                                        <span class="pos-quick-price"><?= e(formatVND($sku['GiaBan'])) ?></span>
+                                        <span class="pos-quick-variant"><?= e($sku['TenMau']) ?> · <?= e($sku['TenKT']) ?></span>
                                         <span class="pos-quick-stock">Còn <?= (int)$sku['SoLuongTon'] ?></span>
                                     </span>
                                 </button>
@@ -284,7 +278,7 @@ require __DIR__ . '/../includes/header_admin.php';
                 <table class="table pos-cart-table mb-0" id="pos-cart-table" style="display:none">
                     <thead>
                         <tr>
-                            <th>Mã SKU</th>
+                            <th>Mã sản phẩm</th>
                             <th>Sản phẩm</th>
                             <th class="text-end">Đơn giá</th>
                             <th class="text-center" style="width:150px">Số lượng</th>

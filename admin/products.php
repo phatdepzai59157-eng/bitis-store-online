@@ -63,7 +63,7 @@ if (!function_exists('stockBadge')) {
     function stockBadge(int $soLuongTon, int $soBienThe): array
     {
         if ($soBienThe === 0) {
-            return ['Chưa có SKU', 'badge-status--muted'];
+            return ['Chưa có biến thể', 'badge-status--muted'];
         }
         if ($soLuongTon <= 0) {
             return ['Hết hàng', 'badge-status--danger'];
@@ -105,11 +105,11 @@ $tabSanPhamUrl = BASE_URL . '/admin/products.php?'
 $tabTraCuuUrl  = BASE_URL . '/admin/products.php?'
     . http_build_query(array_filter(['tab' => 'traucuu', 'kw' => $kw], static fn ($v) => $v !== ''));
 
-$pageTitle = 'Sản phẩm & Kho SKU';
+$pageTitle = 'Sản phẩm & Kho hàng';
 require_once __DIR__ . '/../includes/header_admin.php';
 ?>
 
-<h1 class="admin-page-title"><i class="bi bi-box-seam me-2"></i>Sản phẩm &amp; Kho SKU</h1>
+<h1 class="admin-page-title"><i class="bi bi-box-seam me-2"></i>Sản phẩm &amp; Kho hàng</h1>
 
 <?php if ($flashSuccess !== ''): ?>
     <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -133,7 +133,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
     </li>
     <li class="nav-item" role="presentation">
         <a class="nav-link<?= $tab === 'traucuu' ? ' active' : '' ?>" href="<?= e($tabTraCuuUrl) ?>">
-            <i class="bi bi-search me-1"></i>Tra cứu nhanh (US13)
+            <i class="bi bi-search me-1"></i>Tra cứu nhanh
         </a>
     </li>
 </ul>
@@ -146,7 +146,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
         <input type="hidden" name="tab" value="sanpham">
         <div class="row g-3 align-items-end">
             <div class="col-md-5">
-                <label class="form-label" for="kw">Tìm theo tên giày hoặc mã SKU</label>
+                <label class="form-label" for="kw">Tìm theo tên giày hoặc mã sản phẩm</label>
                 <input class="form-control" type="text" id="kw" name="kw" value="<?= e($kw) ?>"
                        placeholder="VD: Hunter, DSM075033DEN39">
             </div>
@@ -246,7 +246,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
                             <td>
                                 <a class="btn btn-sm btn-outline-primary"
                                    href="<?= e(BASE_URL) ?>/admin/product_form.php?ma_sp=<?= rawurlencode($p['MaSP']) ?>">
-                                    <i class="bi bi-pencil-square"></i> Sửa / Quản lý SKU
+                                    <i class="bi bi-pencil-square"></i> Sửa / Quản lý biến thể
                                 </a>
                             </td>
                         <?php endif; ?>
@@ -264,7 +264,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
         <input type="hidden" name="tab" value="traucuu">
         <div class="row g-3 align-items-end">
             <div class="col-md-4">
-                <label class="form-label" for="kw">Tên giày hoặc mã SKU</label>
+                <label class="form-label" for="kw">Tên giày hoặc mã sản phẩm</label>
                 <input class="form-control" type="text" id="kw" name="kw" value="<?= e($kw) ?>"
                        placeholder="VD: Hunter, BEW006600TRG38">
             </div>
@@ -308,7 +308,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
         <table class="table align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Mã SKU</th>
+                    <th>Mã sản phẩm</th>
                     <th>Tên sản phẩm</th>
                     <th>Danh mục</th>
                     <th>Màu</th>
@@ -324,7 +324,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
                         <td colspan="8" class="text-center text-muted py-4">
                             <?= $kw !== '' || $mau !== '' || $kt !== ''
                                 ? 'Không tìm thấy biến thể nào khớp điều kiện tra cứu.'
-                                : 'Chưa có biến thể SKU nào.' ?>
+                                : 'Chưa có biến thể nào.' ?>
                         </td>
                     </tr>
                 <?php endif; ?>
@@ -369,7 +369,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
     </div>
 
     <p class="text-muted small mt-3">
-        <i class="bi bi-info-circle me-1"></i>Chức năng tra cứu chỉ mang tính xem (Read-only) theo US13.
+        <i class="bi bi-info-circle me-1"></i>Chức năng tra cứu chỉ mang tính xem (Read-only).
         Tồn kho thay đổi qua Bán hàng POS, Xác nhận đơn Online, Nhập kho và Kiểm kê.
     </p>
 

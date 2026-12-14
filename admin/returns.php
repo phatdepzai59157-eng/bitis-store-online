@@ -86,11 +86,11 @@ if ($maHD !== '') {
 
 $returnHistory = getReturnHistory($pdo);
 
-$pageTitle = 'Đổi trả tại quầy (<= 07 ngày)';
+$pageTitle = 'Đổi trả tại quầy';
 require_once __DIR__ . '/../includes/header_admin.php';
 ?>
 
-<h1 class="admin-page-title"><i class="bi bi-arrow-repeat me-2"></i>Đổi trả tại quầy (<= 07 ngày)</h1>
+<h1 class="admin-page-title"><i class="bi bi-arrow-repeat me-2"></i>Đổi trả tại quầy</h1>
 
 <?php if ($flashSuccess !== ''): ?>
     <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -266,8 +266,8 @@ require_once __DIR__ . '/../includes/header_admin.php';
                     </div>
 
                     <div class="form-text mt-2">
-                        Bỏ trống số lượng = không trả dòng đó. Bỏ chọn "Cộng kho" nếu hàng
-                        lỗi hỏng không thể bán lại (DuocNhapLaiKho = 0).
+                        Ô số lượng mặc định là 0 – dòng có số lượng 0 sẽ không được trả. Bỏ chọn
+                        "Cộng kho" nếu hàng lỗi hỏng không thể bán lại.
                     </div>
                 </form>
             <?php endif; ?>

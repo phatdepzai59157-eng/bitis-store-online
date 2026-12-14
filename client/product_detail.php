@@ -372,7 +372,7 @@ require_once __DIR__ . '/../includes/header_client.php';
                 <div class="border rounded p-3 mb-3 bg-light">
                     <div class="row g-2 align-items-center">
                         <div class="col-auto">
-                            <span class="option-label mb-0">Mã SKU:</span>
+                            <span class="option-label mb-0">Mã sản phẩm:</span>
                         </div>
                         <div class="col">
                             <code id="sku_hien_thi" class="fs-6">—</code>
@@ -390,7 +390,7 @@ require_once __DIR__ . '/../includes/header_client.php';
                     <div class="alert alert-secondary py-2" role="alert">
                         <i class="bi bi-eye-slash me-1"></i>
                         Sản phẩm đang <strong><?= e($prod['TrangThai']) ?></strong> – chưa thể thêm vào giỏ hàng.
-                        (Bạn vẫn có thể xem ảnh, chọn Màu/Size để kiểm tra mã SKU và tồn kho.)
+                        (Bạn vẫn có thể xem ảnh, chọn Màu/Size để kiểm tra mã sản phẩm và tồn kho.)
                     </div>
                 <?php endif; ?>
 
@@ -417,7 +417,7 @@ require_once __DIR__ . '/../includes/header_client.php';
                     <!-- Thông báo thêm giỏ hàng do cart.js hiển thị -->
                     <div id="cart_feedback" class="mt-2" aria-live="polite"></div>
                     <div class="form-text mt-2">
-                        Chọn <strong>Màu sắc</strong> và <strong>Kích cỡ</strong> để hiển thị mã SKU,
+                        Chọn <strong>Màu sắc</strong> và <strong>Kích cỡ</strong> để hiển thị mã sản phẩm,
                         tồn kho thực tế và bật nút mua hàng.
                     </div>
                 </form>

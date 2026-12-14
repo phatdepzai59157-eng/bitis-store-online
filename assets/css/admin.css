@@ -465,12 +465,11 @@
     }
 }
 
-/* ---------- 12. Lưới sản phẩm chọn nhanh POS (admin/pos.php – Chặng 3) ---------- */
-.pos-quick-grid {
+/* ---------- 12. Lưới sản phẩm chọn nhanh POS (admin/pos.php – Chặng 4) ---------- */.pos-quick-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 0.6rem;
-    max-height: 240px;
+    max-height: 210px;
     overflow-y: auto;
     padding: 0.25rem;
 }
@@ -512,13 +511,6 @@
     overflow: hidden;
 }
 
-.pos-quick-sku {
-    font-size: 0.7rem;
-    color: var(--bs-text-muted);
-    font-family: monospace;
-    word-break: break-all;
-}
-
 .pos-quick-meta {
     display: flex;
     justify-content: space-between;
@@ -527,10 +519,13 @@
     margin-top: 0.3rem;
 }
 
-.pos-quick-price {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--bs-primary);
+/* Tên màu · size ngắn gọn (bỏ giá + mã trên ô chọn nhanh – Chặng 4) */
+.pos-quick-variant {
+    font-size: 0.72rem;
+    color: var(--bs-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .pos-quick-stock {

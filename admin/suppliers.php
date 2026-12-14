@@ -255,7 +255,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
 </div>
 
 <div class="form-text mt-2">
-    Nhà cung cấp ở trạng thái <strong>Ngưng</strong> sẽ không xuất hiện trong form lập phiếu nhập kho (US20).
+    Nhà cung cấp ở trạng thái <strong>Ngưng</strong> sẽ không xuất hiện trong form lập phiếu nhập kho.
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer_admin.php'; ?>

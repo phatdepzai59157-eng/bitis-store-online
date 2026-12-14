@@ -125,7 +125,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
 <div class="card border mb-4">
     <div class="card-header bg-white">
         <span class="fw-semibold"><i class="bi bi-plus-square me-1"></i>Lập phiếu nhập kho mới</span>
-        <small class="text-muted">– Trạng thái "Chờ xác nhận", chưa cộng kho. Chỉ CV01 xác nhận.</small>
+        <small class="text-muted">– Trạng thái "Chờ xác nhận", chưa cộng kho. Chỉ quản lý xác nhận.</small>
     </div>
     <div class="card-body">
         <?php if ($suppliers === []): ?>
@@ -171,7 +171,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
                             <tr class="import-row">
                                 <td>
                                     <select class="form-select form-select-sm" name="ma_bien_the[]" required>
-                                        <option value="">— Chọn SKU —</option>
+                                        <option value="">— Chọn mã sản phẩm —</option>
                                         <?php foreach ($variants as $v): ?>
                                             <option value="<?= e($v['MaBienThe']) ?>">
                                                 <?= e($v['MaSKU']) ?> – <?= e($v['TenSP']) ?>
@@ -293,7 +293,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
                     </form>
                 <?php elseif ($rcp['TrangThai'] === IMPORT_STATUS_PENDING): ?>
                     <span class="badge-status badge-status--warning align-self-center">
-                        Đang chờ CV01 xác nhận nhập kho
+                        Đang chờ quản lý xác nhận nhập kho
                     </span>
                 <?php endif; ?>
                 <a class="btn btn-outline-secondary"

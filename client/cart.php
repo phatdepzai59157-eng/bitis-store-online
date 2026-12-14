@@ -152,7 +152,7 @@ require_once __DIR__ . '/../includes/header_client.php';
                                             <div class="small">
                                                 Màu: <strong><?= e($item['TenMau']) ?></strong>
                                                 &middot; Size: <strong><?= e($item['TenKT']) ?></strong>
-                                                &middot; SKU: <code><?= e($item['MaSKU']) ?></code>
+                                                &middot; Mã sản phẩm: <code><?= e($item['MaSKU']) ?></code>
                                             </div>
                                             <div class="small text-muted">Tồn kho: <?= $ton ?> đôi</div>
 

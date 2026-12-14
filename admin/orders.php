@@ -9,10 +9,21 @@
  * Xử lý POST form TRỰC TIẾP (không tạo api/order_status.php – theo yêu cầu):
  *   action=update_status + ma_hd + new_status → updateOnlineOrderStatus()
  *   trong models/order_model.php (Transaction + trừ/cộng kho theo AGENTS §11).
+ *   action=confirm_payment + ma_hd → confirmOnlinePayment() (Chặng 4:
+ *   THANHTOAN → 'Đã thanh toán' + NgayThanhToan = NOW() cho đơn chưa hủy).
  *   Áp dụng Post/Redirect/Get: thành công → flash xanh, thất bại → flash đỏ,
  *   luôn quay lại URL đang lọc.
  *
  * Bộ lọc (GET): loai (LoaiHoaDon), trang_thai (TrangThai), kw (MaHD / SĐT khách).
+ *
+ * Chặng 3: thanh tab trạng thái (6 tab) kèm badge đếm theo đúng bộ lọc
+ * loai + kw (countAdminOrdersByStatus); mở mặc định chưa chọn tab mà có
+ * đơn "Chờ xác nhận" → tự kích hoạt tab đó.
+ * Chặng 5: bảng Bootstrap 6 cột trong card (Mã đơn & Ngày lập / Khách hàng /
+ * Tổng tiền / Thanh toán / Trạng thái / Thao tác); tab "Tất cả" đẩy đơn
+ * 'Chờ xác nhận' lên đầu; chi tiết sản phẩm chỉ xem qua Bootstrap Modal
+ * (render NGOÀI <table> – không chèn <tr> chi tiết, không collapse trong bảng);
+ * thao tác 1 dòng: Xem (N SP) → chuyển trạng thái → Xác nhận thu tiền → Hủy.
  */
 
 require_once __DIR__ . '/../config/db.php';
@@ -24,20 +35,36 @@ require_once __DIR__ . '/../models/order_model.php';
 requireRole([ROLE_ADMIN, ROLE_CASHIER, ROLE_SALES]);
 
 /* ============================================================
- * Xử lý POST – CẬP NHẬT TRẠNG THÁI ĐƠN (form trực tiếp)
+ * Xử lý POST – CẬP NHẬT TRẠNG THÁI / XÁC NHẬN TIỀN (form trực tiếp)
  * ============================================================ */
-if (($_POST['action'] ?? '') === 'update_status') {
-    $maHD      = trim((string)($_POST['ma_hd'] ?? ''));
-    $newStatus = trim((string)($_POST['new_status'] ?? ''));
-    $maNV      = (string)($_SESSION['ma_nv'] ?? '');
+$postAction = (string)($_POST['action'] ?? '');
 
-    $result = updateOnlineOrderStatus($pdo, $maHD, $newStatus, $maNV);
+if ($postAction === 'update_status' || $postAction === 'confirm_payment') {
+    $maHD = trim((string)($_POST['ma_hd'] ?? ''));
 
-    if ($result['error'] !== '') {
-        $_SESSION['flash_error'] = $result['error'];
+    if ($postAction === 'update_status') {
+        $newStatus = trim((string)($_POST['new_status'] ?? ''));
+        $maNV      = (string)($_SESSION['ma_nv'] ?? '');
+
+        $result = updateOnlineOrderStatus($pdo, $maHD, $newStatus, $maNV);
+
+        if ($result['error'] !== '') {
+            $_SESSION['flash_error'] = $result['error'];
+        } else {
+            $_SESSION['flash_success'] = 'Đơn hàng ' . $result['ma_hd']
+                . ' đã chuyển sang trạng thái "' . $result['trang_thai'] . '".';
+        }
     } else {
-        $_SESSION['flash_success'] = 'Đơn hàng ' . $result['ma_hd']
-            . ' đã chuyển sang trạng thái "' . $result['trang_thai'] . '".';
+        // Chặng 4: xác nhận đã thu tiền (đối soát chuyển khoản) –
+        // THANHTOAN → 'Đã thanh toán', NgayThanhToan = NOW().
+        $result = confirmOnlinePayment($pdo, $maHD);
+
+        if ($result['error'] !== '') {
+            $_SESSION['flash_error'] = $result['error'];
+        } else {
+            $_SESSION['flash_success'] = 'Đơn hàng ' . $result['ma_hd']
+                . ' đã xác nhận thu tiền (THANHTOAN: ' . $result['trang_thai'] . ').';
+        }
     }
 
     // Quay lại đúng bộ lọc đang xem (giữ cả tham số rỗng để không rơi về mặc định).
@@ -76,11 +103,39 @@ if (!in_array($status, $allowedStatus, true)) {
     $status = '';
 }
 
+// Đếm số đơn theo từng trạng thái (badge trên thanh tab) –
+// cùng bộ lọc loại hóa đơn + từ khóa với danh sách đang hiển thị.
+$statusCounts = countAdminOrdersByStatus($pdo, [
+    'loai_hoa_don' => $loai,
+    'kw'           => $kw,
+]);
+
+// Mở mặc định (chưa chọn tab nào) mà đang có đơn chờ duyệt
+// → tự kích hoạt tab "Chờ xác nhận" để nhân viên thấy hết, tránh bỏ sót.
+if (!array_key_exists('trang_thai', $_GET) && (int)($statusCounts[ORDER_STATUS_PENDING] ?? 0) > 0) {
+    $status = ORDER_STATUS_PENDING;
+}
+
 $orders = getAdminOrders($pdo, [
     'loai_hoa_don' => $loai,
     'trang_thai'   => $status,
     'kw'           => $kw,
 ]);
+
+// Tab "Tất cả": đẩy đơn 'Chờ xác nhận' lên đầu (giữ nguyên thứ tự mới nhất
+// bên trong từng nhóm) để nhân viên duyệt không bỏ sót.
+if ($status === '' && $orders !== []) {
+    $pendingFirst = [];
+    $rest         = [];
+    foreach ($orders as $oRow) {
+        if ($oRow['TrangThai'] === ORDER_STATUS_PENDING) {
+            $pendingFirst[] = $oRow;
+        } else {
+            $rest[] = $oRow;
+        }
+    }
+    $orders = array_merge($pendingFirst, $rest);
+}
 
 /* Chi tiết sản phẩm trong từng đơn (1 truy vấn cho toàn bộ danh sách). */
 $detailsByOrder = [];
@@ -195,23 +250,12 @@ require_once __DIR__ . '/../includes/header_admin.php';
             <option value="<?= e(ORDER_TYPE_POS) ?>" <?= $loai === ORDER_TYPE_POS ? 'selected' : '' ?>>Tại quầy</option>
         </select>
     </div>
-    <div class="col-md-3">
-        <label class="form-label" for="f-trang-thai">Trạng thái</label>
-        <select class="form-select" id="f-trang-thai" name="trang_thai">
-            <option value="" <?= $status === '' ? 'selected' : '' ?>>Tất cả</option>
-            <option value="<?= e(ORDER_STATUS_PENDING) ?>" <?= $status === ORDER_STATUS_PENDING ? 'selected' : '' ?>>Chờ xác nhận</option>
-            <option value="<?= e(ORDER_STATUS_CONFIRMED) ?>" <?= $status === ORDER_STATUS_CONFIRMED ? 'selected' : '' ?>>Đã xác nhận</option>
-            <option value="<?= e(ORDER_STATUS_SHIPPING) ?>" <?= $status === ORDER_STATUS_SHIPPING ? 'selected' : '' ?>>Đang giao</option>
-            <option value="<?= e(ORDER_STATUS_COMPLETED) ?>" <?= $status === ORDER_STATUS_COMPLETED ? 'selected' : '' ?>>Hoàn thành</option>
-            <option value="<?= e(ORDER_STATUS_CANCELLED) ?>" <?= $status === ORDER_STATUS_CANCELLED ? 'selected' : '' ?>>Đã hủy</option>
-        </select>
-    </div>
-    <div class="col-md-4">
+    <div class="col-md-5">
         <label class="form-label" for="f-kw">Tìm kiếm</label>
         <input class="form-control admin-search" type="text" id="f-kw" name="kw"
                value="<?= e($kw) ?>" placeholder="Mã đơn (VD: DH002) hoặc SĐT khách...">
     </div>
-    <div class="col-md-2 d-flex gap-2">
+    <div class="col-md-4 d-flex gap-2">
         <button type="submit" class="btn btn-bitis flex-fill">
             <i class="bi bi-funnel me-1"></i>Lọc
         </button>
@@ -221,164 +265,205 @@ require_once __DIR__ . '/../includes/header_admin.php';
     </div>
 </form>
 
-<!-- Nút lọc nhanh theo trạng thái -->
-<div class="d-flex flex-wrap gap-2 mb-3">
-    <a class="btn btn-sm <?= $status === '' ? 'btn-bitis' : 'btn-outline-secondary' ?>"
-       href="<?= e(BASE_URL) ?>/admin/orders.php?<?= e(http_build_query(['loai' => $loai, 'trang_thai' => '', 'kw' => $kw])) ?>">Tất cả</a>
-    <?php foreach ([ORDER_STATUS_PENDING, ORDER_STATUS_CONFIRMED, ORDER_STATUS_SHIPPING, ORDER_STATUS_COMPLETED, ORDER_STATUS_CANCELLED] as $st): ?>
-        <a class="btn btn-sm <?= $status === $st ? 'btn-bitis' : 'btn-outline-secondary' ?>"
-           href="<?= e(BASE_URL) ?>/admin/orders.php?<?= e(http_build_query(['loai' => $loai, 'trang_thai' => $st, 'kw' => $kw])) ?>"><?= e($st) ?></a>
+<!-- Thanh tab trạng thái (kèm badge đếm – thay cho dropdown trùng lặp) -->
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <?php
+    $tabDefs = [
+        ''                        => 'Tất cả',
+        ORDER_STATUS_PENDING      => 'Chờ xác nhận',
+        ORDER_STATUS_CONFIRMED    => 'Đã xác nhận',
+        ORDER_STATUS_SHIPPING     => 'Đang giao',
+        ORDER_STATUS_COMPLETED    => 'Hoàn thành',
+        ORDER_STATUS_CANCELLED    => 'Đã hủy',
+    ];
+    $tabTotal = array_sum($statusCounts);
+    foreach ($tabDefs as $tabVal => $tabLabel):
+        $countTab   = $tabVal === '' ? $tabTotal : (int)($statusCounts[$tabVal] ?? 0);
+        $isActive   = ($status === $tabVal);
+        $badgeClass = $countTab === 0
+            ? 'text-bg-light text-muted'
+            : ($tabVal === ORDER_STATUS_PENDING ? 'text-bg-warning' : 'text-bg-secondary');
+        $tabUrl     = BASE_URL . '/admin/orders.php?' . http_build_query([
+            'loai'       => $loai,
+            'trang_thai' => $tabVal,
+            'kw'         => $kw,
+        ]);
+        ?>
+        <li class="nav-item" role="presentation">
+            <a class="nav-link <?= $isActive ? 'active' : '' ?>"
+               href="<?= e($tabUrl) ?>" role="tab">
+                <?= e($tabLabel) ?>
+                <span class="badge <?= e($badgeClass) ?> ms-1"><?= $countTab ?></span>
+            </a>
+        </li>
     <?php endforeach; ?>
-</div>
+</ul>
 
-<!-- Bảng đơn hàng -->
-<div class="admin-table table-responsive">
-    <table class="table align-middle mb-0">
-        <thead>
-            <tr>
-                <th>Mã đơn</th>
-                <th>Ngày lập</th>
-                <th>Khách hàng</th>
-                <th class="text-end">Tổng tiền</th>
-                <th>Thanh toán</th>
-                <th>Trạng thái</th>
-                <th>Nhân viên</th>
-                <th class="text-center">Thao tác</th>
-            </tr>
-        </thead>
-        <tbody>
-            <?php if ($orders === []): ?>
+<!-- Bảng đơn hàng (card trắng, đúng 6 cột) -->
+<div class="card border mb-4">
+    <div class="admin-table table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
                 <tr>
-                    <td colspan="8" class="text-center text-muted py-4">
-                        Không tìm thấy đơn hàng nào khớp bộ lọc.
-                    </td>
+                    <th>Mã đơn &amp; Ngày lập</th>
+                    <th>Khách hàng</th>
+                    <th class="text-end">Tổng tiền</th>
+                    <th>Thanh toán</th>
+                    <th>Trạng thái</th>
+                    <th class="text-center">Thao tác</th>
                 </tr>
-            <?php endif; ?>
-            <?php foreach ($orders as $row): ?>
-                <?php
-                $maHD       = $row['MaHD'];
-                $lines      = $detailsByOrder[$maHD] ?? [];
-                $modalId    = 'detail-' . preg_replace('/[^A-Za-z0-9_-]/', '', $maHD);
-                $trangThai  = $row['TrangThai'];
-                $tongSP     = (int)$row['SoLuongSanPham'];
-                ?>
-                <tr>
-                    <td>
-                        <strong><?= e($maHD) ?></strong>
-                        <?php if ($row['LoaiHoaDon'] === ORDER_TYPE_POS): ?>
-                            <br><small class="text-muted">Tại quầy</small>
-                        <?php endif; ?>
-                        <?php if (($row['MaCode'] ?? '') !== ''): ?>
-                            <br><small class="text-muted">KM: <?= e($row['MaCode']) ?></small>
-                        <?php endif; ?>
-                    </td>
-                    <td class="text-nowrap"><?= e($row['NgayLap'] !== null ? date('d/m/Y H:i', strtotime($row['NgayLap'])) : '') ?></td>
-                    <td>
-                        <?php if ($row['TenKhach'] !== null): ?>
-                            <?= e($row['TenKhach']) ?>
-                            <br><small class="text-muted"><?= e($row['SoDienThoaiKhach']) ?></small>
-                        <?php else: ?>
-                            <span class="text-muted">Khách vãng lai</span>
-                        <?php endif; ?>
-                        <?php if (($row['DiaChiGiaoHang'] ?? '') !== ''): ?>
-                            <br><small class="text-muted"><i class="bi bi-geo-alt"></i> <?= e($row['DiaChiGiaoHang']) ?></small>
-                        <?php endif; ?>
-                    </td>
-                    <td class="text-end text-nowrap"><?= e(formatVND($row['TongTien'])) ?></td>
-                    <td class="text-nowrap">
-                        <?= e($row['PhuongThucTT'] ?? '—') ?><br>
-                        <?= paymentStatusBadge($row['TrangThaiThanhToan'] ?? null) ?>
-                    </td>
-                    <td><?= orderStatusBadge($trangThai) ?></td>
-                    <td class="text-nowrap">
-                        <?php if ($row['TenNhanVien'] !== null): ?>
-                            <?= e($row['TenNhanVien']) ?>
-                            <br><small class="text-muted"><?= e($row['MaNV']) ?></small>
-                        <?php else: ?>
-                            <span class="text-muted">—</span>
-                        <?php endif; ?>
-                    </td>
-                    <td class="text-center text-nowrap">
-                        <!-- Nút xem chi tiết (modal Bootstrap) -->
-                        <button type="button" class="btn btn-sm btn-outline-secondary"
-                                data-bs-toggle="modal" data-bs-target="#<?= e($modalId) ?>"
-                                title="Xem chi tiết">
-                            <i class="bi bi-eye"></i> <?= $tongSP ?> SP
-                        </button>
+            </thead>
+            <tbody>
+                <?php if ($orders === []): ?>
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            Không tìm thấy đơn hàng nào khớp bộ lọc.
+                        </td>
+                    </tr>
+                <?php endif; ?>
+                <?php $modalsHtml = '';   // Tích lũy modal chi tiết để render NGOÀI <table> ?>
+                <?php foreach ($orders as $row): ?>
+                    <?php
+                    $maHD       = $row['MaHD'];
+                    $lines      = $detailsByOrder[$maHD] ?? [];
+                    $modalId    = 'detail-' . preg_replace('/[^A-Za-z0-9_-]/', '', $maHD);
+                    $trangThai  = $row['TrangThai'];
+                    $tongSP     = (int)$row['SoLuongSanPham'];
+                    ?>
+                    <tr>
+                        <td class="text-nowrap">
+                            <strong><?= e($maHD) ?></strong>
+                            <?php if ($row['LoaiHoaDon'] === ORDER_TYPE_POS): ?>
+                                <br><small class="text-muted">Tại quầy</small>
+                            <?php endif; ?>
+                            <?php if (($row['MaCode'] ?? '') !== ''): ?>
+                                <br><small class="text-muted">KM: <?= e($row['MaCode']) ?></small>
+                            <?php endif; ?>
+                            <br><small class="text-muted">
+                                <?= e($row['NgayLap'] !== null ? date('d/m/Y H:i', strtotime($row['NgayLap'])) : '') ?>
+                            </small>
+                        </td>
+                        <td>
+                            <?php if ($row['TenKhach'] !== null): ?>
+                                <?= e($row['TenKhach']) ?>
+                                <br><small class="text-muted"><?= e($row['SoDienThoaiKhach']) ?></small>
+                            <?php else: ?>
+                                <span class="text-muted">Khách vãng lai</span>
+                            <?php endif; ?>
+                            <?php
+                            $rcv    = parseReceiverAddress((string)($row['DiaChiGiaoHang'] ?? ''));
+                            $diaChi = $rcv['ten'] !== '' ? $rcv['dia_chi'] : trim((string)($row['DiaChiGiaoHang'] ?? ''));
+                            if ($diaChi !== ''): ?>
+                                <br><small class="text-muted text-truncate d-block" style="max-width: 230px;"
+                                           title="<?= e($diaChi) ?>">
+                                    <i class="bi bi-geo-alt"></i> <?= e($diaChi) ?>
+                                </small>
+                            <?php endif; ?>
+                        </td>
+                        <td class="text-end text-nowrap fw-bold"><?= e(formatVND($row['TongTien'])) ?></td>
+                        <td class="text-nowrap">
+                            <?= e($row['PhuongThucTT'] ?? '—') ?><br>
+                            <?= paymentStatusBadge($row['TrangThaiThanhToan'] ?? null) ?>
+                        </td>
+                        <td><?= orderStatusBadge($trangThai) ?></td>
+                        <td class="text-center text-nowrap">
+                            <!-- Thao tác gọn đồng đều (btn-sm) trên 1 dòng -->
+                            <div class="d-flex gap-1 flex-nowrap justify-content-center align-items-center">
+                                <!-- 1. Xem chi tiết sản phẩm – Bootstrap Modal (không chèn bảng vào <tr>) -->
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        data-bs-toggle="modal" data-bs-target="#<?= e($modalId) ?>"
+                                        title="Xem chi tiết sản phẩm trong đơn">
+                                    <i class="bi bi-eye"></i> Xem (<?= $tongSP ?> SP)
+                                </button>
 
-                        <?php if ($trangThai === ORDER_STATUS_PENDING): ?>
-                            <!-- US16: Xác nhận đơn → trừ kho -->
-                            <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline">
-                                <input type="hidden" name="action" value="update_status">
-                                <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
-                                <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_CONFIRMED) ?>">
-                                <button type="submit" class="btn btn-sm btn-bitis"
-                                        title="US16: duyệt đơn và tự động trừ tồn kho">
-                                    <i class="bi bi-check2-circle"></i> Xác nhận đơn
-                                </button>
-                            </form>
-                            <!-- US17: Hủy lúc Chờ xác nhận → KHÔNG đổi kho -->
-                            <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline"
-                                  onsubmit="return confirm('Hủy đơn <?= e($maHD) ?>? Đơn đang ở Chờ xác nhận nên KHÔNG ảnh hưởng tồn kho.');">
-                                <input type="hidden" name="action" value="update_status">
-                                <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
-                                <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_CANCELLED) ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Hủy đơn">
-                                    <i class="bi bi-x-circle"></i> Hủy
-                                </button>
-                            </form>
+                                <?php if (($row['TrangThaiThanhToan'] ?? '') === PAYMENT_STATUS_UNPAID
+                                    && $trangThai !== ORDER_STATUS_CANCELLED): ?>
+                                    <!-- 2. Xác nhận thu tiền (đối soát chuyển khoản) -->
+                                    <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline">
+                                        <input type="hidden" name="action" value="confirm_payment">
+                                        <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
+                                        <button type="submit" class="btn btn-sm btn-outline-success"
+                                                title="Xác nhận thu tiền – đối soát tiền đã về tài khoản → THANHTOAN = Đã thanh toán">
+                                            <i class="bi bi-cash-coin"></i> Xác nhận thu tiền
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
 
-                        <?php elseif ($trangThai === ORDER_STATUS_CONFIRMED): ?>
-                            <!-- US17: Đã xác nhận → Đang giao -->
-                            <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline">
-                                <input type="hidden" name="action" value="update_status">
-                                <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
-                                <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_SHIPPING) ?>">
-                                <button type="submit" class="btn btn-sm btn-bitis">
-                                    <i class="bi bi-truck"></i> Chuyển Đang giao
-                                </button>
-                            </form>
-                            <!-- US17: Hủy lúc Đã xác nhận → CỘNG HOÀN kho -->
-                            <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline"
-                                  onsubmit="return confirm('Hủy đơn <?= e($maHD) ?>? Đơn đã trừ kho nên tồn kho sẽ được CỘNG HOÀN.');">
-                                <input type="hidden" name="action" value="update_status">
-                                <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
-                                <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_CANCELLED) ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-danger">
-                                    <i class="bi bi-x-circle"></i> Hủy
-                                </button>
-                            </form>
+                                <?php if ($trangThai === ORDER_STATUS_PENDING): ?>
+                                    <!-- 3. US16: Chuyển trạng thái tiếp theo – Xác nhận đơn → trừ kho -->
+                                    <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline">
+                                        <input type="hidden" name="action" value="update_status">
+                                        <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
+                                        <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_CONFIRMED) ?>">
+                                        <button type="submit" class="btn btn-sm btn-bitis"
+                                                title="Duyệt đơn và tự động trừ tồn kho">
+                                            <i class="bi bi-check2-circle"></i> Xác nhận đơn
+                                        </button>
+                                    </form>
+                                    <!-- 4. US17: Hủy lúc Chờ xác nhận → KHÔNG đổi kho -->
+                                    <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline"
+                                          onsubmit="return confirm('Hủy đơn <?= e($maHD) ?>? Đơn đang ở Chờ xác nhận nên KHÔNG ảnh hưởng tồn kho.');">
+                                        <input type="hidden" name="action" value="update_status">
+                                        <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
+                                        <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_CANCELLED) ?>">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Hủy đơn">
+                                            <i class="bi bi-x-circle"></i> Hủy
+                                        </button>
+                                    </form>
 
-                        <?php elseif ($trangThai === ORDER_STATUS_SHIPPING): ?>
-                            <!-- US17: Đang giao → Hoàn thành (chốt thanh toán) -->
-                            <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline">
-                                <input type="hidden" name="action" value="update_status">
-                                <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
-                                <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_COMPLETED) ?>">
-                                <button type="submit" class="btn btn-sm btn-bitis"
-                                        title="Hoàn thành đơn và chốt THANHTOAN = Đã thanh toán">
-                                    <i class="bi bi-trophy"></i> Hoàn thành
-                                </button>
-                            </form>
-                            <!-- US17: Hủy lúc Đang giao → CỘNG HOÀN kho -->
-                            <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline"
-                                  onsubmit="return confirm('Hủy đơn <?= e($maHD) ?>? Đơn đã trừ kho nên tồn kho sẽ được CỘNG HOÀN.');">
-                                <input type="hidden" name="action" value="update_status">
-                                <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
-                                <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_CANCELLED) ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-danger">
-                                    <i class="bi bi-x-circle"></i> Hủy
-                                </button>
-                            </form>
+                                <?php elseif ($trangThai === ORDER_STATUS_CONFIRMED): ?>
+                                    <!-- 3. US17: Đã xác nhận → Đang giao -->
+                                    <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline">
+                                        <input type="hidden" name="action" value="update_status">
+                                        <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
+                                        <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_SHIPPING) ?>">
+                                        <button type="submit" class="btn btn-sm btn-bitis" title="Chuyển sang Đang giao">
+                                            <i class="bi bi-truck"></i> Giao hàng
+                                        </button>
+                                    </form>
+                                    <!-- 4. US17: Hủy lúc Đã xác nhận → CỘNG HOÀN kho -->
+                                    <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline"
+                                          onsubmit="return confirm('Hủy đơn <?= e($maHD) ?>? Đơn đã trừ kho nên tồn kho sẽ được CỘNG HOÀN.');">
+                                        <input type="hidden" name="action" value="update_status">
+                                        <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
+                                        <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_CANCELLED) ?>">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-x-circle"></i> Hủy
+                                        </button>
+                                    </form>
 
-                        <?php else: ?>
-                            <!-- Trạng thái kết thúc: không còn thao tác -->
-                            <span class="text-muted small">—</span>
-                        <?php endif; ?>
-                    </td>
-                </tr>
+                                <?php elseif ($trangThai === ORDER_STATUS_SHIPPING): ?>
+                                    <!-- 3. US17: Đang giao → Hoàn thành (chốt thanh toán) -->
+                                    <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline">
+                                        <input type="hidden" name="action" value="update_status">
+                                        <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
+                                        <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_COMPLETED) ?>">
+                                        <button type="submit" class="btn btn-sm btn-bitis"
+                                                title="Hoàn thành đơn và chốt THANHTOAN = Đã thanh toán">
+                                            <i class="bi bi-trophy"></i> Hoàn thành
+                                        </button>
+                                    </form>
+                                    <!-- 4. US17: Hủy lúc Đang giao → CỘNG HOÀN kho -->
+                                    <form method="POST" action="<?= e($currentUrl) ?>" class="d-inline"
+                                          onsubmit="return confirm('Hủy đơn <?= e($maHD) ?>? Đơn đã trừ kho nên tồn kho sẽ được CỘNG HOÀN.');">
+                                        <input type="hidden" name="action" value="update_status">
+                                        <input type="hidden" name="ma_hd" value="<?= e($maHD) ?>">
+                                        <input type="hidden" name="new_status" value="<?= e(ORDER_STATUS_CANCELLED) ?>">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-x-circle"></i> Hủy
+                                        </button>
+                                    </form>
 
-                <!-- ===== Modal chi tiết sản phẩm trong đơn ===== -->
+                                <?php else: ?>
+                                    <!-- Trạng thái kết thúc: không còn thao tác -->
+                                    <span class="text-muted small">—</span>
+                                <?php endif; ?>
+                            </div>
+                        </td>
+                    </tr>
+
+                <!-- ===== Modal chi tiết sản phẩm trong đơn (ngoài cấu trúc <tr>) ===== -->
+                <?php ob_start(); ?>
                 <div class="modal fade" id="<?= e($modalId) ?>" tabindex="-1" aria-labelledby="<?= e($modalId) ?>-label" aria-hidden="true">
                     <div class="modal-dialog modal-lg modal-dialog-scrollable">
                         <div class="modal-content">
@@ -410,7 +495,12 @@ require_once __DIR__ . '/../includes/header_admin.php';
                                         </p>
                                     </div>
                                 </div>
-                                <?php if (($row['DiaChiGiaoHang'] ?? '') !== ''): ?>
+                                <?php
+                                $rcv = parseReceiverAddress((string)($row['DiaChiGiaoHang'] ?? ''));
+                                if ($rcv['ten'] !== ''): ?>
+                                    <p class="mb-1"><strong>Người nhận:</strong> <?= e($rcv['ten']) ?> – <?= e($rcv['sdt']) ?></p>
+                                    <p class="mb-3"><strong>Địa chỉ giao:</strong> <?= e($rcv['dia_chi']) ?></p>
+                                <?php elseif (($row['DiaChiGiaoHang'] ?? '') !== ''): ?>
                                     <p class="mb-3"><strong>Địa chỉ giao:</strong> <?= e($row['DiaChiGiaoHang']) ?></p>
                                 <?php endif; ?>
 
@@ -418,7 +508,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
                                     <table class="table table-sm align-middle mb-0">
                                         <thead>
                                             <tr>
-                                                <th>Mã SKU</th>
+                                                <th>Mã sản phẩm</th>
                                                 <th>Sản phẩm</th>
                                                 <th class="text-end">Đơn giá</th>
                                                 <th class="text-center">SL</th>
@@ -454,9 +544,14 @@ require_once __DIR__ . '/../includes/header_admin.php';
                         </div>
                     </div>
                 </div>
+                <?php $modalsHtml .= ob_get_clean(); ?>
             <?php endforeach; ?>
-        </tbody>
-    </table>
+            </tbody>
+        </table>
+    </div>
 </div>
+
+<!-- Danh sách modal chi tiết – nằm NGOÀI <table>/<tbody> để không lồng <div> vào bảng -->
+<?= $modalsHtml ?>
 
 <?php require __DIR__ . '/../includes/footer_admin.php'; ?>

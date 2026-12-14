@@ -256,3 +256,35 @@ function getStockMovementBySku(PDO $pdo, string $from, string $to): array
 
     return $stmt->fetchAll();
 }
+
+/**
+ * Xu hướng doanh thu theo từng ngày (Chặng 3 – hàm MỚI, không sửa hàm cũ).
+ *
+ * Nhóm theo DATE(NgayLap) từ hóa đơn HOADON.TrangThai = 'Hoàn thành'
+ * trong khoảng lọc – dùng để vẽ biểu đồ đường xu hướng kinh doanh.
+ *
+ * @param string $fromDate Ngày bắt đầu YYYY-MM-DD.
+ * @param string $toDate   Ngày kết thúc YYYY-MM-DD.
+ * @return array Each row: Ngay (Y-m-d), DoanhThu (float) – chỉ ngày có doanh thu.
+ */
+function getDailyRevenueTrend(PDO $pdo, string $fromDate, string $toDate): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT DATE(NgayLap) AS Ngay,
+                COALESCE(SUM(TongTien), 0) AS DoanhThu
+         FROM HOADON
+         WHERE TrangThai = 'Hoàn thành'
+           AND DATE(NgayLap) BETWEEN :from AND :to
+         GROUP BY DATE(NgayLap)
+         ORDER BY Ngay"
+    );
+    $stmt->execute([':from' => $fromDate, ':to' => $toDate]);
+
+    $rows = $stmt->fetchAll();
+    foreach ($rows as &$row) {
+        $row['DoanhThu'] = (float)$row['DoanhThu'];
+    }
+    unset($row);
+
+    return $rows;
+}

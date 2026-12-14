@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/../config/constants.php';
+require_once __DIR__ . '/helpers.php';   // positionName() – hiển thị tên chức vụ thay mã CV0x
 
 // Chỉ khởi tạo session khi chưa có (tránh lỗi "headers already sent").
 if (session_status() === PHP_SESSION_NONE) {
@@ -61,8 +62,9 @@ function requireRole(array $allowedRoles): void
     $maCv = $_SESSION['ma_cv'] ?? '';
     if (!in_array($maCv, $allowedRoles, true)) {
         $message = '403 – Bạn không có quyền thực hiện chức năng này. '
-            . 'Chức vụ hiện tại: ' . $maCv . '. '
-            . 'Chức vụ được phép truy cập: ' . implode(', ', $allowedRoles) . '.';
+            . 'Chức vụ hiện tại: ' . positionName($maCv) . '. '
+            . 'Chức vụ được phép truy cập: '
+            . implode(', ', array_map('positionName', $allowedRoles)) . '.';
         show403Page($message);
     }
 }

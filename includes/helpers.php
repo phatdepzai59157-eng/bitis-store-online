@@ -238,3 +238,49 @@ function colorHexByName(string $tenMau): string
 
     return $map[$key] ?? '#9CA3AF';
 }
+
+/**
+ * Tên chức vụ tiếng Việt theo mã (khớp bảng CHUCVU trong database.sql).
+ * Dùng khi hiển thị cho người dùng thay cho mã kỹ thuật CV01–CV04.
+ * Không khớp mã nào → trả về chính mã đó (không bao giờ lỗi).
+ */
+function positionName(string $maCv): string
+{
+    $map = [
+        'CV01' => 'Quản lý cửa hàng',
+        'CV02' => 'Nhân viên bán hàng kiêm thu ngân',
+        'CV03' => 'Nhân viên bán hàng',
+        'CV04' => 'Nhân viên kho',
+    ];
+
+    return $map[$maCv] ?? $maCv;
+}
+
+/**
+ * Tách thông tin người nhận từ HOADON.DiaChiGiaoHang (định dạng mới
+ * "[Tên người nhận] - [SĐT người nhận] | [Địa chỉ chi tiết]" do
+ * formatReceiverAddress() trong models/order_model.php tạo ra).
+ *
+ * Đơn cũ chỉ lưu địa chỉ thuần → trả về dia_chi = giá trị gốc, 2 trường
+ * còn lại rỗng để trang hiển thị fallback về tên/SĐT khách hàng.
+ *
+ * @return array{ten: string, sdt: string, dia_chi: string}
+ */
+function parseReceiverAddress(string $diaChiGiaoHang): array
+{
+    $diaChiGiaoHang = trim($diaChiGiaoHang);
+    if ($diaChiGiaoHang === '') {
+        return ['ten' => '', 'sdt' => '', 'dia_chi' => ''];
+    }
+
+    // "Tên - SĐT | Địa chỉ"  (SĐT 9–11 chữ số theo quy tắc validate).
+    if (preg_match('/^(.+?)\s-\s(\d{9,11})\s\|\s(.+)$/su', $diaChiGiaoHang, $m)) {
+        return [
+            'ten'      => trim($m[1]),
+            'sdt'      => trim($m[2]),
+            'dia_chi'  => trim($m[3]),
+        ];
+    }
+
+    return ['ten' => '', 'sdt' => '', 'dia_chi' => $diaChiGiaoHang];
+}

@@ -3,6 +3,7 @@
  * models/user_model.php
  * Truy vấn xác thực tài khoản & đăng ký khách hàng (US01, US02 – Lượt A: Model).
  * Tìm nhanh khách hàng theo SĐT tại quầy POS (US14).
+ * Thống kê & lịch sử mua của Khách vãng lai – HOADON.MaKH IS NULL (Chặng 4).
  *
  * Quy tắc:
  * - Chỉ chứa hàm PDO, nhận $pdo làm tham số đầu tiên.
@@ -680,6 +681,79 @@ function getCustomerOrders(PDO $pdo, string $maKH): array
          ORDER BY hd.NgayLap DESC'
     );
     $stmt->execute([':ma_kh' => $maKH]);
+
+    return $stmt->fetchAll();
+}
+
+/* ============================================================
+ * Chặng 4 – Khách vãng lai (HOADON.MaKH IS NULL)
+ * ============================================================ */
+
+/**
+ * Thống kê tổng hợp hóa đơn của Khách vãng lai (Chặng 4):
+ * khách mua tại quầy không lưu SĐT nên không có dòng trong KHACHHANG
+ * và HOADON.MaKH = NULL.
+ *
+ * Lưu ý: ATTR_EMULATE_PREPARES = false → mỗi placeholder phải có TÊN RIÊNG
+ * (không được dùng lại cùng 1 tên ở 2 chỗ – gây HY093).
+ *
+ * @return array{so_don: int, so_don_hoan_thanh: int, tong_chi_tieu: float}
+ *               - so_don            : tổng số hóa đơn vãng lai.
+ *               - so_don_hoan_thanh : số hóa đơn 'Hoàn thành'.
+ *               - tong_chi_tieu     : SUM(HOADON.TongTien) của hóa đơn 'Hoàn thành'.
+ */
+function getWalkInStats(PDO $pdo): array
+{
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) AS SoDon,
+                COALESCE(SUM(CASE WHEN TrangThai = :tt1 THEN 1 ELSE 0 END), 0) AS SoDonHoanThanh,
+                COALESCE(SUM(CASE WHEN TrangThai = :tt2 THEN TongTien ELSE 0 END), 0) AS TongChiTieu
+         FROM HOADON
+         WHERE MaKH IS NULL'
+    );
+    $stmt->execute([
+        ':tt1' => 'Hoàn thành',
+        ':tt2' => 'Hoàn thành',
+    ]);
+    $row = $stmt->fetch();
+
+    return [
+        'so_don'            => (int)($row['SoDon'] ?? 0),
+        'so_don_hoan_thanh' => (int)($row['SoDonHoanThanh'] ?? 0),
+        'tong_chi_tieu'     => (float)($row['TongChiTieu'] ?? 0),
+    ];
+}
+
+/**
+ * Danh sách chi tiết TOÀN BỘ hóa đơn Khách vãng lai – `h.MaKH IS NULL`
+ * (Chặng 4): dùng cho admin/customers.php (dòng "Khách vãng lai" +
+ * nút "Xem lịch sử mua" – Mã KH: VANG-LAI).
+ *
+ * Kèm phương thức thanh toán & trạng thái THANHTOAN, nhân viên lập đơn,
+ * mã khuyến mãi và số dòng chi tiết. Trang admin tự dựng link xem/in
+ * hóa đơn (admin/invoice_print.php với loại 'Tại quầy' – mọi hóa đơn
+ * vãng lai đều phát sinh tại quầy).
+ *
+ * @return array Each row: MaHD, NgayLap, LoaiHoaDon, TongTien, TrangThai,
+ *               PhuongThucTT, TrangThaiThanhToan, MaCode, TenNV, SoDongSP.
+ */
+function getWalkInOrders(PDO $pdo): array
+{
+    $stmt = $pdo->prepare(
+        'SELECT hd.MaHD, hd.NgayLap, hd.LoaiHoaDon, hd.TongTien, hd.TrangThai,
+                tt.PhuongThucTT,
+                tt.TrangThai AS TrangThaiThanhToan,
+                km.MaCode,
+                nv.HoTen AS TenNV,
+                (SELECT COUNT(*) FROM CHITIETHOADON c WHERE c.MaHD = hd.MaHD) AS SoDongSP
+         FROM HOADON hd
+         LEFT JOIN THANHTOAN tt ON tt.MaHD = hd.MaHD
+         LEFT JOIN NHANVIEN nv ON nv.MaNV = hd.MaNV
+         LEFT JOIN KHUYENMAI km ON km.MaKM = hd.MaKM
+         WHERE hd.MaKH IS NULL
+         ORDER BY hd.NgayLap DESC, hd.MaHD DESC'
+    );
+    $stmt->execute();
 
     return $stmt->fetchAll();
 }

@@ -3,7 +3,8 @@
  * client/checkout.php (US08 – Sprint 2)
  * Xác nhận đặt hàng trực tuyến (COD / Chuyển khoản):
  *   - Tóm tắt giỏ hàng + ô mã khuyến mãi (api/apply_promo.php qua assets/js/cart.js).
- *   - Form địa chỉ giao hàng (tự điền KHACHHANG.DiaChi) + phương thức thanh toán.
+ *   - Form người nhận (tên, SĐT – tự điền KHACHHANG, khách sửa được khi đặt hộ)
+ *     + địa chỉ giao hàng (tự điền KHACHHANG.DiaChi) + phương thức thanh toán.
  *   - Gọi createOnlineOrder() (models/order_model.php) tạo HOADON +
  *     CHITIETHOADON + THANHTOAN rồi xóa giỏ – CHƯA trừ tồn kho (US16 mới trừ).
  *   - Đặt hàng thành công → PRG sang client/orders.php?placed=1&id=... (US09).
@@ -28,11 +29,35 @@ $maKH = (string)$_SESSION['ma_kh'];
  * ------------------------------------------------------------ */
 if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $diaChiGiaoHang = trim((string)($_POST['dia_chi_giao_hang'] ?? ''));
+    $tenNguoiNhan   = trim((string)($_POST['ten_nguoi_nhan'] ?? ''));
+    $sdtNguoiNhan   = trim((string)($_POST['sdt_nguoi_nhan'] ?? ''));
     $phuongThucTT   = trim((string)($_POST['phuong_thuc_thanh_toan'] ?? ''));
     // Mã khuyến mãi khách đã bấm "Áp dụng mã" ở US07 (lưu trong session).
     $maCode         = (string)($_SESSION['ma_khuyen_mai']['MaCode'] ?? '');
 
-    $result = createOnlineOrder($pdo, $maKH, $diaChiGiaoHang, $phuongThucTT, $maCode);
+    // Validate 3 trường bắt buộc của người nhận (tên, SĐT, địa chỉ).
+    $err = validateRequired($tenNguoiNhan, 'tên người nhận')
+        ?: validateRequired($sdtNguoiNhan, 'số điện thoại người nhận')
+        ?: validateRequired($diaChiGiaoHang, 'địa chỉ giao hàng');
+    if ($err === '' && !preg_match('/^[0-9]{9,11}$/', $sdtNguoiNhan)) {
+        $err = 'Số điện thoại người nhận không hợp lệ (9–11 chữ số).';
+    }
+
+    if ($err !== '') {
+        $_SESSION['flash_error'] = $err;
+        header('Location: ' . BASE_URL . '/client/checkout.php');
+        exit;
+    }
+
+    $result = createOnlineOrder(
+        $pdo,
+        $maKH,
+        $diaChiGiaoHang,
+        $phuongThucTT,
+        $maCode,
+        $tenNguoiNhan,
+        $sdtNguoiNhan
+    );
 
     if ($result['error'] !== '') {
         // Lỗi nghiệp vụ → quay lại trang, giữ nguyên giỏ hàng.
@@ -285,16 +310,33 @@ require_once __DIR__ . '/../includes/header_client.php';
                         <i class="bi bi-truck me-1"></i>Thông tin giao hàng
                     </div>
                     <div class="card-body">
-                        <!-- Khách hàng (chỉ hiển thị – đổi thông tin ở US10) -->
-                        <div class="mb-3">
-                            <div class="small text-muted">Người nhận</div>
-                            <div class="fw-semibold">
-                                <?= e($customer['HoTen'] ?? '') ?>
-                                <span class="text-muted fw-normal">· <?= e($customer['SoDienThoai'] ?? '') ?></span>
-                            </div>
-                        </div>
-
                         <form id="form_dat_hang" method="post" autocomplete="off" novalidate>
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-7">
+                                    <label for="ten_nguoi_nhan" class="form-label">
+                                        Tên người nhận <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" class="form-control" id="ten_nguoi_nhan"
+                                           name="ten_nguoi_nhan" maxlength="100" required
+                                           value="<?= e((string)($customer['HoTen'] ?? '')) ?>"
+                                           placeholder="Nhập tên người nhận (mặc định là tên bạn)">
+                                </div>
+                                <div class="col-sm-5">
+                                    <label for="sdt_nguoi_nhan" class="form-label">
+                                        Số điện thoại <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" class="form-control" id="sdt_nguoi_nhan"
+                                           name="sdt_nguoi_nhan" inputmode="numeric" maxlength="11" required
+                                           value="<?= e((string)($customer['SoDienThoai'] ?? '')) ?>"
+                                           placeholder="9–11 chữ số">
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-text mt-0">
+                                        Điền sẵn theo tài khoản của bạn – sửa nếu mua hộ hoặc tặng người khác.
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="mb-3">
                                 <label for="dia_chi_giao_hang" class="form-label">
                                     Địa chỉ giao hàng <span class="text-danger">*</span>
@@ -302,7 +344,7 @@ require_once __DIR__ . '/../includes/header_client.php';
                                 <textarea class="form-control" id="dia_chi_giao_hang" name="dia_chi_giao_hang"
                                           rows="2" maxlength="255" required
                                           placeholder="Số nhà, đường, phường/xã, thành phố"><?= e($defaultAddress) ?></textarea>
-                                <div class="form-text">Mặc định lấy từ thông tin tài khoản của bạn (sửa ở mục Cá nhân – US10).</div>
+                                <div class="form-text">Mặc định lấy từ thông tin tài khoản của bạn (sửa ở mục Cá nhân).</div>
                             </div>
 
                             <div class="mb-3">
@@ -351,9 +393,6 @@ require_once __DIR__ . '/../includes/header_client.php';
                             <button type="submit" class="btn btn-cta btn-lg w-100">
                                 <i class="bi bi-bag-check me-1"></i>Xác Nhận Đặt Hàng
                             </button>
-                            <div class="form-text text-center mt-2">
-                                Đơn hàng sẽ ở trạng thái <strong>Chờ xác nhận</strong> (chưa trừ tồn kho).
-                            </div>
                         </form>
                     </div>
                 </div>

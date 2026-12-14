@@ -61,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($error === '') {
                         $maSP = (string)$result['ma_sp'];
                         $success = $maSPPost === ''
-                            ? 'Thêm sản phẩm thành công (mã ' . $maSP . '). Mời bạn thêm biến thể SKU và ảnh.'
+                            ? 'Thêm sản phẩm thành công (mã ' . $maSP . '). Mời bạn thêm biến thể sản phẩm và ảnh.'
                             : 'Cập nhật thông tin sản phẩm thành công.';
                     }
                     break;
@@ -84,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error  = $result['error'];
                     if ($error === '') {
                         $maSP    = $maSPPost;
-                        $success = 'Thêm biến thể SKU thành công (mã ' . $result['ma_bien_the'] . ').';
+                        $success = 'Thêm biến thể sản phẩm thành công (mã ' . $result['ma_bien_the'] . ').';
                     }
                     break;
 
@@ -339,7 +339,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
 <!-- ========== KHỐI 2: QUẢN LÝ BIẾN THỂ SKU ========== -->
 <div class="card border mb-4">
     <div class="card-header bg-white fw-semibold">
-        <i class="bi bi-upc-scan me-1"></i>Quản lý Biến thể SKU
+        <i class="bi bi-upc-scan me-1"></i>Quản lý biến thể sản phẩm
         <span class="badge text-bg-secondary ms-1"><?= count($variants) ?></span>
     </div>
     <div class="card-body">
@@ -373,7 +373,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
                 </div>
 
                 <div class="col-md-3">
-                    <label class="form-label" for="ma_sku">Mã SKU <span class="text-danger">*</span></label>
+                    <label class="form-label" for="ma_sku">Mã sản phẩm <span class="text-danger">*</span></label>
                     <input class="form-control" type="text" id="ma_sku" name="ma_sku" maxlength="50"
                            value="<?= e($valVarSKU) ?>" placeholder="VD: DSM075033DEN39" required>
                 </div>
@@ -392,7 +392,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
             </div>
 
             <div class="form-text mt-2">
-                Hệ thống tự chặn trùng <strong>Mã SKU</strong> và trùng cặp
+                Hệ thống tự chặn trùng <strong>mã sản phẩm</strong> và trùng cặp
                 <strong>(Màu sắc + Kích cỡ)</strong> trong cùng sản phẩm.
                 Tồn kho ban đầu chỉ áp dụng khi tạo biến thể mới; sau đó thay đổi qua
                 <strong>Nhập kho</strong>, <strong>Kiểm kê</strong>, <strong>Bán hàng POS</strong>
@@ -407,7 +407,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
                         <th>Mã biến thể</th>
                         <th>Màu sắc</th>
                         <th class="text-center">Kích cỡ</th>
-                        <th>Mã SKU</th>
+                        <th>Mã sản phẩm</th>
                         <th class="text-center">Tồn kho</th>
                     </tr>
                 </thead>
@@ -415,7 +415,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
                     <?php if ($variants === []): ?>
                         <tr>
                             <td colspan="5" class="text-center text-muted py-4">
-                                Chưa có biến thể nào. Hãy thêm cặp Màu + Size + Mã SKU ở trên.
+                                Chưa có biến thể nào. Hãy thêm cặp Màu + Size + mã sản phẩm ở trên.
                             </td>
                         </tr>
                     <?php endif; ?>

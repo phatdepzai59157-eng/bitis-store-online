@@ -35,6 +35,18 @@ if ($isCustomer && !empty($_SESSION['ma_kh'])) {
 // Trạng thái menu đang active.
 $activeHome   = ($currentFile === 'index.php' && empty($_GET['dm']));
 $activeOrders = ($currentFile === 'orders.php');
+
+// Nút "Về quản trị" cho nhân viên/quản lý đang xem trang khách hàng –
+// trang mặc định theo chức vụ (Chặng 6).
+$adminHomeUrl = '';
+if (!empty($_SESSION['ma_nv'])) {
+    $adminHomeUrl = match ((string)($_SESSION['ma_cv'] ?? '')) {
+        ROLE_CASHIER   => BASE_URL . '/admin/pos.php',      // CV02 – Thu ngân
+        ROLE_SALES     => BASE_URL . '/admin/orders.php',   // CV03 – Nhân viên bán hàng
+        ROLE_WAREHOUSE => BASE_URL . '/admin/imports.php',  // CV04 – Nhân viên kho
+        default        => BASE_URL . '/admin/dashboard.php' // CV01 – Quản lý
+    };
+}
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -69,25 +81,34 @@ $activeOrders = ($currentFile === 'orders.php');
                     <a class="nav-link nav-link-client<?= $activeHome ? ' active' : '' ?>"
                        href="<?= e(BASE_URL) ?>/client/index.php">Trang chủ</a>
                 </li>
-                <li class="nav-item">
-                    <a class="nav-link nav-link-client"
-                       href="<?= e(BASE_URL) ?>/client/index.php?dm=DM01">Giày Thể Thao Hunter</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link nav-link-client"
-                       href="<?= e(BASE_URL) ?>/client/index.php?dm=DM02">Giày Sandal</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link nav-link-client"
-                       href="<?= e(BASE_URL) ?>/client/index.php?dm=DM05">Dép EVA</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link nav-link-client<?= $activeOrders ? ' active' : '' ?>"
-                       href="<?= e(BASE_URL) ?>/client/orders.php">Đơn hàng của tôi</a>
-                </li>
+                <?php if ($isCustomer): ?>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-client<?= $activeOrders ? ' active' : '' ?>"
+                           href="<?= e(BASE_URL) ?>/client/orders.php">Đơn hàng của tôi</a>
+                    </li>
+                <?php endif; ?>
             </ul>
 
             <div class="d-flex align-items-center gap-2">
+                <!-- Ô tìm kiếm nhỏ gọn – dùng đúng tham số GET kw của client/index.php -->
+                <form class="nav-search d-flex align-items-center" role="search" method="get"
+                      action="<?= e(BASE_URL) ?>/client/index.php">
+                    <label class="visually-hidden" for="nav_kw">Tìm kiếm sản phẩm</label>
+                    <input class="form-control form-control-sm" type="search" id="nav_kw" name="kw"
+                           maxlength="100" value="<?= e(trim((string)($_GET['kw'] ?? ''))) ?>"
+                           placeholder="Tìm giày...">
+                    <button class="btn nav-search-btn" type="submit" aria-label="Tìm kiếm">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </form>
+
+                <?php if ($adminHomeUrl !== ''): ?>
+                    <!-- Nhân viên/quản lý: quay nhanh về khu vực quản trị -->
+                    <a class="btn btn-admin-back btn-sm" href="<?= e($adminHomeUrl) ?>">
+                        <i class="bi bi-arrow-left me-1"></i>Về quản trị
+                    </a>
+                <?php endif; ?>
+
                 <!-- Giỏ hàng kèm badge số lượng (US06: cart.js cập nhật trực tiếp) -->
                 <a class="cart-link" id="cart_link" href="<?= e(BASE_URL) ?>/client/cart.php" title="Giỏ hàng">
                     <i class="bi bi-bag fs-5"></i>
@@ -120,6 +141,14 @@ $activeOrders = ($currentFile === 'orders.php');
                                 <li>
                                     <a class="dropdown-item" href="<?= e(BASE_URL) ?>/client/orders.php">
                                         <i class="bi bi-receipt me-2"></i>Đơn hàng
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                            <?php endif; ?>
+                            <?php if ($adminHomeUrl !== ''): ?>
+                                <li>
+                                    <a class="dropdown-item" href="<?= e($adminHomeUrl) ?>">
+                                        <i class="bi bi-speedometer2 me-2"></i>Về trang quản trị
                                     </a>
                                 </li>
                                 <li><hr class="dropdown-divider"></li>

@@ -221,13 +221,12 @@ require_once __DIR__ . '/../includes/header_admin.php';
 <div class="card border mb-4">
     <div class="card-header bg-white">
         <span class="fw-semibold"><i class="bi bi-cash-coin me-1"></i>Lương cơ bản theo chức vụ</span>
-        <small class="text-muted">– Áp dụng tập trung theo MaCV cho toàn bộ nhân viên của chức vụ đó.</small>
+        <small class="text-muted">– Áp dụng tập trung cho toàn bộ nhân viên của chức vụ đó.</small>
     </div>
     <div class="admin-table table-responsive">
         <table class="table align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Mã CV</th>
                     <th>Tên chức vụ</th>
                     <th>Mô tả</th>
                     <th style="min-width: 180px;">Lương cơ bản (₫)</th>
@@ -237,7 +236,6 @@ require_once __DIR__ . '/../includes/header_admin.php';
             <tbody>
                 <?php foreach ($positions as $cv): ?>
                     <tr>
-                        <td><span class="fw-semibold"><?= e($cv['MaCV']) ?></span></td>
                         <td><?= e($cv['TenCV']) ?></td>
                         <td><small class="text-muted"><?= e($cv['MoTa']) ?></small></td>
                         <td>
@@ -304,7 +302,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
                         <?php foreach ($positions as $cv): ?>
                             <option value="<?= e($cv['MaCV']) ?>"
                                 <?= $val('ma_cv') === $cv['MaCV'] ? 'selected' : '' ?>>
-                                <?= e($cv['MaCV']) ?> – <?= e($cv['TenCV']) ?>
+                                <?= e($cv['TenCV']) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

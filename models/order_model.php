@@ -87,10 +87,20 @@ function orderResult(
 }
 
 /**
+ * Ghép chuỗi người nhận lưu vào HOADON.DiaChiGiaoHang theo định dạng chuẩn:
+ *   "[Tên người nhận] - [SĐT người nhận] | [Địa chỉ chi tiết]"
+ * (trang hiển thị tách lại bằng parseReceiverAddress() trong includes/helpers.php).
+ */
+function formatReceiverAddress(string $tenNguoiNhan, string $sdtNguoiNhan, string $diaChi): string
+{
+    return trim($tenNguoiNhan) . ' - ' . trim($sdtNguoiNhan) . ' | ' . trim($diaChi);
+}
+
+/**
  * Tạo 1 đơn hàng trực tuyến (COD / Chuyển khoản) từ giỏ hàng hiện tại.
  *
  * Các bước (toàn bộ trong 1 Transaction):
- *  1. Validate địa chỉ giao hàng + phương thức thanh toán.
+ *  1. Validate địa chỉ giao hàng + thông tin người nhận + phương thức thanh toán.
  *  2. Khóa & đọc giỏ hàng của khách (FOR UPDATE); giỏ trống → lỗi.
  *  3. Kiểm tra lại tồn kho lần cuối cho từng biến thể; không đủ → rollBack.
  *  4. Nếu có $maCode → validatePromoCode() xác nhận lại số tiền giảm & MaKM.
@@ -104,6 +114,9 @@ function orderResult(
  *  9. KHÔNG đụng BIENTHE_SANPHAM.SoLuongTon.
  *
  * @param string $maCode Mã khuyến mãi ('' nếu không dùng).
+ * @param string $tenNguoiNhan Tên người nhận (client/checkout.php truyền vào;
+ *                             rỗng + $sdtNguoiNhan rỗng → giữ địa chỉ thuần như cũ).
+ * @param string $sdtNguoiNhan SĐT người nhận, 9–11 chữ số.
  * @return array Xem orderResult().
  */
 function createOnlineOrder(
@@ -111,12 +124,16 @@ function createOnlineOrder(
     string $maKH,
     string $diaChiGiaoHang,
     string $phuongThucTT,
-    string $maCode = ''
+    string $maCode = '',
+    string $tenNguoiNhan = '',
+    string $sdtNguoiNhan = ''
 ): array {
     $maKH           = trim($maKH);
     $diaChiGiaoHang = trim($diaChiGiaoHang);
     $phuongThucTT   = trim($phuongThucTT);
     $maCode         = trim($maCode);
+    $tenNguoiNhan   = trim($tenNguoiNhan);
+    $sdtNguoiNhan   = trim($sdtNguoiNhan);
 
     // ---------- Validate đầu vào (trước khi mở Transaction) ----------
     if ($maKH === '') {
@@ -125,6 +142,23 @@ function createOnlineOrder(
     if ($diaChiGiaoHang === '') {
         return orderResult('Vui lòng nhập địa chỉ giao hàng.');
     }
+
+    // Thông tin người nhận: có truyền (bình thường từ checkout) → bắt buộc
+    // hợp lệ và ghép vào DiaChiGiaoHang; không truyền (gọi nội bộ/test cũ)
+    // → giữ nguyên địa chỉ thuần như trước đây.
+    if ($tenNguoiNhan !== '' || $sdtNguoiNhan !== '') {
+        if ($tenNguoiNhan === '') {
+            return orderResult('Vui lòng nhập tên người nhận.');
+        }
+        if ($sdtNguoiNhan === '') {
+            return orderResult('Vui lòng nhập số điện thoại người nhận.');
+        }
+        if (!preg_match('/^[0-9]{9,11}$/', $sdtNguoiNhan)) {
+            return orderResult('Số điện thoại người nhận không hợp lệ (9–11 chữ số).');
+        }
+        $diaChiGiaoHang = formatReceiverAddress($tenNguoiNhan, $sdtNguoiNhan, $diaChiGiaoHang);
+    }
+
     if (mb_strlen($diaChiGiaoHang) > 255) {
         return orderResult('Địa chỉ giao hàng không được vượt quá 255 ký tự.');
     }
@@ -325,12 +359,14 @@ function createOnlineOrder(
  * Danh sách đơn hàng của 1 khách hàng (mới nhất lên đầu).
  * Kèm trạng thái giao dịch THANHTOAN, mã khuyến mãi và tổng số sản phẩm.
  *
+ * @param string $trangThai Lọc đúng 1 trạng thái ('' = tất cả – Chặng 3).
+ * @param string $kw        Tìm kiếm theo MaHD, phân biệt hoa/thường (Chặng 3).
  * @return array Each row: MaHD, MaKH, MaKM, NgayLap, LoaiHoaDon, DiaChiGiaoHang,
  *               TongTien, TienKhachTra, TrangThai, PhuongThucTT,
  *               TrangThaiThanhToan, NgayThanhToan, SoTienDaThu,
  *               MaCode, TenChuongTrinh, SoLuongSanPham, SoDongSanPham.
  */
-function getOrdersByCustomer(PDO $pdo, string $maKH): array
+function getOrdersByCustomer(PDO $pdo, string $maKH, string $trangThai = '', string $kw = ''): array
 {
     $maKH = trim($maKH);
     if ($maKH === '') {
@@ -364,13 +400,55 @@ function getOrdersByCustomer(PDO $pdo, string $maKH): array
                 FROM CHITIETHOADON
                 GROUP BY MaHD
             ) ct ON ct.MaHD = h.MaHD
-            WHERE h.MaKH = :ma_kh
-            ORDER BY h.NgayLap DESC, h.MaHD DESC';
+            WHERE h.MaKH = :ma_kh';
+
+    $params = [':ma_kh' => $maKH];
+
+    if ($trangThai !== '') {
+        $sql .= ' AND h.TrangThai = :trang_thai';
+        $params[':trang_thai'] = $trangThai;
+    }
+    if ($kw !== '') {
+        $sql .= ' AND h.MaHD LIKE :kw';
+        $params[':kw'] = '%' . $kw . '%';
+    }
+
+    $sql .= ' ORDER BY h.NgayLap DESC, h.MaHD DESC';
 
     $stmt = $pdo->prepare($sql);
-    $stmt->execute([':ma_kh' => $maKH]);
+    $stmt->execute($params);
 
     return $stmt->fetchAll();
+}
+
+/**
+ * Đếm số đơn của 1 khách hàng theo từng trạng thái (Chặng 3) –
+ * dùng cho badge trên thanh tab trang client/orders.php.
+ *
+ * @return array<string, int> ['Chờ xác nhận' => 2, 'Đã xác nhận' => 1, ...]
+ *                             (chỉ có key của trạng thái đang có đơn).
+ */
+function countOrdersByCustomerByStatus(PDO $pdo, string $maKH): array
+{
+    $maKH = trim($maKH);
+    if ($maKH === '') {
+        return [];
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT h.TrangThai, COUNT(*) AS SoLuong
+         FROM HOADON h
+         WHERE h.MaKH = :ma_kh
+         GROUP BY h.TrangThai'
+    );
+    $stmt->execute([':ma_kh' => $maKH]);
+
+    $counts = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $counts[(string)$row['TrangThai']] = (int)$row['SoLuong'];
+    }
+
+    return $counts;
 }
 
 /**
@@ -1045,6 +1123,54 @@ function getAdminOrders(PDO $pdo, array $filters = []): array
 }
 
 /**
+ * Đếm số đơn theo từng trạng thái với cùng bộ lọc loại hóa đơn + từ khóa
+ * như getAdminOrders (Chặng 3) – dùng cho badge trên thanh tab
+ * admin/orders.php.
+ *
+ * @param array $filters Nhận 'loai_hoa_don' và 'kw' (KHÔNG lọc trang_thai –
+ *                       đếm để hiện số trên MỌI tab).
+ * @return array<string, int> ['Chờ xác nhận' => 1, ...] – chỉ key đang có đơn.
+ */
+function countAdminOrdersByStatus(PDO $pdo, array $filters = []): array
+{
+    $loaiHoaDon = trim((string)($filters['loai_hoa_don'] ?? ''));
+    $kw         = trim((string)($filters['kw'] ?? ''));
+
+    if (mb_strlen($kw) > 100) {
+        return [];
+    }
+
+    $sql = 'SELECT h.TrangThai, COUNT(*) AS SoLuong
+            FROM HOADON h
+            LEFT JOIN KHACHHANG kh ON kh.MaKH = h.MaKH
+            WHERE 1 = 1';
+
+    $params = [];
+
+    if ($loaiHoaDon !== '') {
+        $sql .= ' AND h.LoaiHoaDon = :loai_hoa_don';
+        $params[':loai_hoa_don'] = $loaiHoaDon;
+    }
+    if ($kw !== '') {
+        $sql .= ' AND (h.MaHD LIKE :kw1 OR kh.SoDienThoai LIKE :kw2)';
+        $params[':kw1'] = '%' . $kw . '%';
+        $params[':kw2'] = '%' . $kw . '%';
+    }
+
+    $sql .= ' GROUP BY h.TrangThai';
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+
+    $counts = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $counts[(string)$row['TrangThai']] = (int)$row['SoLuong'];
+    }
+
+    return $counts;
+}
+
+/**
  * Cập nhật trạng thái đơn hàng Online cho nhân viên (US16 + US17).
  *
  * Toàn bộ trong 1 Transaction (SELECT ... FOR UPDATE dòng HOADON):
@@ -1371,6 +1497,116 @@ function updateOnlineOrderStatus(PDO $pdo, string $maHD, string $newStatus, stri
             $pdo->rollBack();
         }
         return statusResult('Không thể chuyển đơn hàng từ trạng thái "' . $current . '" sang "' . $newStatus . '".');
+    } catch (Throwable $e) {
+        if ($ownTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+/* ============================================================
+ * Chặng 4 – Xác nhận tiền chuyển khoản (admin/orders.php)
+ * ============================================================ */
+
+/**
+ * Xác nhận đã thu tiền cho 1 đơn hàng (Chặng 4 – đối soát chuyển khoản):
+ *   THANHTOAN.TrangThai    = 'Đã thanh toán'
+ *   THANHTOAN.NgayThanhToan = NOW()
+ * cho đơn CHƯA bị hủy (HOADON.TrangThai <> 'Đã hủy') – đặc biệt đơn
+ * 'Chuyển khoản' khách đã chuyển tiền nhưng nhân viên chưa đối soát.
+ *
+ * Quy tắc (AGENTS §4.2 & §11):
+ * - CHỈ đổi THANHTOAN: KHÔNG đổi HOADON.TrangThai và
+ *   KHÔNG đụng BIENTHE_SANPHAM.SoLuongTon (xác nhận tiền không ảnh hưởng kho).
+ * - Toàn bộ trong 1 Transaction: khóa FOR UPDATE dòng HOADON + THANHTOAN
+ *   để 2 thao tác song song (xác nhận tiền / hủy đơn) không đua nhau.
+ * - Đơn đã 'Đã thanh toán' → báo lỗi, KHÔNG ghi đè NgayThanhToan.
+ *
+ * @param string $maHD Mã hóa đơn cần xác nhận thu tiền.
+ * @return array statusResult(): ['error' => '' nếu thành công | thông báo
+ *               lỗi tiếng Việt, 'ma_hd' => mã đơn,
+ *               'trang_thai' => PAYMENT_STATUS_PAID ('' nếu lỗi)].
+ */
+function confirmOnlinePayment(PDO $pdo, string $maHD): array
+{
+    $maHD = trim($maHD);
+    if ($maHD === '') {
+        return statusResult('Mã đơn hàng không hợp lệ.');
+    }
+
+    $ownTransaction = !$pdo->inTransaction();
+    if ($ownTransaction) {
+        $pdo->beginTransaction();
+    }
+
+    try {
+        // Khóa & đọc trạng thái đơn (chặn đua với duyệt/hủy đơn).
+        $stmt = $pdo->prepare('SELECT TrangThai
+                               FROM HOADON
+                               WHERE MaHD = :ma_hd
+                               FOR UPDATE');
+        $stmt->execute([':ma_hd' => $maHD]);
+        $orderStatus = $stmt->fetchColumn();
+
+        if ($orderStatus === false) {
+            if ($ownTransaction) {
+                $pdo->rollBack();
+            }
+            return statusResult('Đơn hàng không tồn tại.');
+        }
+        if ($orderStatus === ORDER_STATUS_CANCELLED) {
+            if ($ownTransaction) {
+                $pdo->rollBack();
+            }
+            return statusResult('Đơn hàng đã bị hủy. Không thể xác nhận thu tiền.');
+        }
+
+        // Khóa dòng thanh toán của đơn.
+        $stmt = $pdo->prepare('SELECT TrangThai
+                               FROM THANHTOAN
+                               WHERE MaHD = :ma_hd
+                               FOR UPDATE');
+        $stmt->execute([':ma_hd' => $maHD]);
+        $payStatus = $stmt->fetchColumn();
+
+        if ($payStatus === false) {
+            if ($ownTransaction) {
+                $pdo->rollBack();
+            }
+            return statusResult('Đơn hàng chưa có giao dịch thanh toán.');
+        }
+        if ($payStatus === PAYMENT_STATUS_PAID) {
+            if ($ownTransaction) {
+                $pdo->rollBack();
+            }
+            return statusResult('Đơn hàng đã được xác nhận thu tiền trước đó.');
+        }
+
+        // Cập nhật có điều kiện (WHERE kép) – an toàn khi 2 phiên cùng bấm.
+        $stmt = $pdo->prepare('UPDATE THANHTOAN
+                               SET TrangThai = :trang_thai,
+                                   NgayThanhToan = NOW()
+                               WHERE MaHD = :ma_hd
+                                 AND TrangThai = :trang_thai_cu');
+        $stmt->execute([
+            ':trang_thai'    => PAYMENT_STATUS_PAID,
+            ':ma_hd'         => $maHD,
+            ':trang_thai_cu' => PAYMENT_STATUS_UNPAID,
+        ]);
+
+        if ($stmt->rowCount() === 0) {
+            if ($ownTransaction) {
+                $pdo->rollBack();
+            }
+            return statusResult('Không thể xác nhận thu tiền cho đơn hàng này.');
+        }
+
+        if ($ownTransaction) {
+            $pdo->commit();
+        }
+
+        return statusResult('', $maHD, PAYMENT_STATUS_PAID);
     } catch (Throwable $e) {
         if ($ownTransaction && $pdo->inTransaction()) {
             $pdo->rollBack();

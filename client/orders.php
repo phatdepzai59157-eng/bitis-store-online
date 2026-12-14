@@ -7,6 +7,8 @@
  *   - Nút "Hủy đơn hàng" (POST + hộp thoại xác nhận) CHỈ khi TrangThai = 'Chờ xác nhận'
  *     → cancelPendingOrderByCustomer() trong models/order_model.php (không đổi tồn kho).
  *   - Nhận redirect ?placed=1&id=... từ client/checkout.php (US08).
+ *   - Chặng 3: thanh tab 6 trạng thái (gạch chân, badge đếm) + ô tìm kiếm
+ *     theo MaHD ngay dưới tab – lọc qua getOrdersByCustomer($maKH, $tab, $kw).
  */
 
 require_once __DIR__ . '/../config/db.php';
@@ -43,9 +45,28 @@ if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 
 /* ------------------------------------------------------------
- * 2. Nạp danh sách đơn
+ * 2. Nạp danh sách đơn (lọc theo tab trạng thái + tìm mã đơn)
  * ------------------------------------------------------------ */
-$orders = getOrdersByCustomer($pdo, $maKH);
+$allowedTabs = [
+    ORDER_STATUS_PENDING,
+    ORDER_STATUS_CONFIRMED,
+    ORDER_STATUS_SHIPPING,
+    ORDER_STATUS_COMPLETED,
+    ORDER_STATUS_CANCELLED,
+];
+
+$tab = (string)($_GET['tab'] ?? '');
+if (!in_array($tab, $allowedTabs, true)) {
+    $tab = '';   // Tab "Tất cả".
+}
+
+$kw = trim((string)($_GET['kw'] ?? ''));
+if (mb_strlen($kw) > 20) {
+    $kw = mb_substr($kw, 0, 20);
+}
+
+$statusCounts = countOrdersByCustomerByStatus($pdo, $maKH);
+$orders       = getOrdersByCustomer($pdo, $maKH, $tab, $kw);
 
 $flashSuccess = $_SESSION['flash_success'] ?? '';
 $flashError   = $_SESSION['flash_error'] ?? '';
@@ -95,7 +116,84 @@ require_once __DIR__ . '/../includes/header_client.php';
         </div>
     <?php endif; ?>
 
-    <?php if ($orders === []): ?>
+    <!-- ========== THANH TRẠNG THÁI (phong cách Shopee) ========== -->
+    <ul class="order-status-tabs">
+        <?php
+        $tabDefs = [
+            ''                     => 'Tất cả',
+            ORDER_STATUS_PENDING   => 'Chờ xác nhận',
+            ORDER_STATUS_CONFIRMED => 'Đã xác nhận',
+            ORDER_STATUS_SHIPPING  => 'Đang giao',
+            ORDER_STATUS_COMPLETED => 'Hoàn thành',
+            ORDER_STATUS_CANCELLED => 'Đã hủy',
+        ];
+        $tabTotal = array_sum($statusCounts);
+        foreach ($tabDefs as $tabVal => $tabLabel):
+            $countTab = $tabVal === '' ? $tabTotal : (int)($statusCounts[$tabVal] ?? 0);
+            $isActive = ($tab === $tabVal);
+            $tabUrl   = BASE_URL . '/client/orders.php?' . http_build_query([
+                'tab' => $tabVal,
+                'kw'  => $kw,
+            ]);
+            ?>
+            <li>
+                <a class="order-status-tab<?= $isActive ? ' active' : '' ?>"
+                   href="<?= e($tabUrl) ?>">
+                    <?= e($tabLabel) ?>
+                    <span class="order-status-tab-count"><?= $countTab ?></span>
+                </a>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+
+    <!-- ========== TÌM KIẾM THEO MÃ ĐƠN ========== -->
+    <form method="get" action="<?= e(BASE_URL) ?>/client/orders.php" class="mb-4">
+        <input type="hidden" name="tab" value="<?= e($tab) ?>">
+        <div class="input-group" style="max-width: 420px;">
+            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+            <input type="text" class="form-control" name="kw" maxlength="20"
+                   value="<?= e($kw) ?>" placeholder="Tìm theo mã đơn (VD: DH001)...">
+            <button class="btn btn-bitis" type="submit">Tìm</button>
+            <?php if ($kw !== ''): ?>
+                <a class="btn btn-outline-secondary"
+                   href="<?= e(BASE_URL) ?>/client/orders.php?tab=<?= rawurlencode($tab) ?>"
+                   title="Xóa từ khóa">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            <?php endif; ?>
+        </div>
+    </form>
+
+    <?php if ($orders === [] && $kw !== ''): ?>
+        <!-- ========== TÌM KẾT QUẢ RỖNG ========== -->
+        <div class="card border text-center">
+            <div class="card-body py-5">
+                <i class="bi bi-search fs-1 text-muted d-block mb-3"></i>
+                <h2 class="h5 fw-bold">Không tìm thấy đơn hàng nào</h2>
+                <p class="text-muted mb-4">
+                    Không có đơn nào khớp "<strong><?= e($kw) ?></strong>"
+                    <?php if ($tab !== ''): ?> trong trạng thái "<strong><?= e($tab) ?></strong>"<?php endif; ?>.
+                </p>
+                <a class="btn btn-outline-primary" href="<?= e(BASE_URL) ?>/client/orders.php">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Xem tất cả đơn hàng
+                </a>
+            </div>
+        </div>
+
+    <?php elseif ($orders === [] && $tab !== ''): ?>
+        <!-- ========== TAB KHÔNG CÓ ĐƠN ========== -->
+        <div class="card border text-center">
+            <div class="card-body py-5">
+                <i class="bi bi-inbox fs-1 text-muted d-block mb-3"></i>
+                <h2 class="h5 fw-bold">Không có đơn nào ở trạng thái "<strong><?= e($tab) ?></strong>"</h2>
+                <p class="text-muted mb-4">Chọn tab khác để xem các đơn hàng của bạn.</p>
+                <a class="btn btn-outline-primary" href="<?= e(BASE_URL) ?>/client/orders.php">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Xem tất cả đơn hàng
+                </a>
+            </div>
+        </div>
+
+    <?php elseif ($orders === []): ?>
         <!-- ========== CHƯA CÓ ĐƠN ========== -->
         <div class="card border text-center">
             <div class="card-body py-5">

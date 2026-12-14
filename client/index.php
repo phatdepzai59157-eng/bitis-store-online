@@ -67,6 +67,25 @@ $hasFilter = ($kw !== '' || $dm !== '' || $minPrice !== '' || $maxPrice !== ''
 // Cảnh báo khoảng giá đảo ngược (không chặn – chỉ báo để người dùng sửa).
 $priceWarning = ($minPrice !== '' && $maxPrice !== '' && (float)$minPrice > (float)$maxPrice);
 
+// Số điều kiện lọc đang áp dụng – hiển thị trên nút "Xem bộ lọc (N)" (Chặng 6).
+$filterCount = ($kw !== '' ? 1 : 0)
+    + ($dm !== '' ? 1 : 0)
+    + (($minPrice !== '' || $maxPrice !== '') ? 1 : 0)
+    + ($maMau !== '' ? 1 : 0)
+    + ($maKT !== '' ? 1 : 0);
+
+// Chưa lọc → ẩn cột bộ lọc, lưới trải rộng 4 cột; đã lọc → hiện (lưới 3 cột).
+$filterOpen = $filterCount > 0;
+
+// Tên danh mục đang chọn cho breadcrumb + tiêu đề lớn.
+$activeCategoryName = 'Tất cả sản phẩm';
+foreach ($categories as $cat) {
+    if ($dm === (string)$cat['MaDM']) {
+        $activeCategoryName = (string)$cat['TenDM'];
+        break;
+    }
+}
+
 $products = getStorefrontProducts($pdo, $filters);
 
 // Tham số GET (đúng tên trên URL) của bộ lọc hiện tại – dùng để giữ nguyên
@@ -172,67 +191,44 @@ $pageTitle = 'Trang chủ – Biti\'s Store Huế 2';
 require_once __DIR__ . '/../includes/header_client.php';
 ?>
 
-<?php if (!$hasFilter): ?>
-    <!-- Banner Hero (chỉ hiện khi chưa lọc) -->
-    <section class="hero-banner">
-        <div class="row align-items-center">
-            <div class="col-lg-8">
-                <h1>Giày dép Biti's chính hãng – Giá đã gồm VAT 8%</h1>
-                <p class="mb-0">
-                    Tìm kiếm theo tên giày và lọc theo Danh mục, Khoảng giá, Màu sắc, Kích cỡ
-                    để chọn nhanh đôi phù hợp. Tồn kho hiển thị là số đôi thực tế còn tại cửa hàng.
-                </p>
-            </div>
-        </div>
-    </section>
-<?php endif; ?>
+<!-- ========== BREADCRUMB + TIÊU ĐỀ LỚN THEO DANH MỤC ========== -->
+<section class="store-head mb-3">
+    <nav aria-label="Breadcrumb">
+        <ol class="breadcrumb store-breadcrumb mb-1">
+            <li class="breadcrumb-item">
+                <a href="<?= e(BASE_URL) ?>/client/index.php">Trang chủ</a>
+            </li>
+            <li class="breadcrumb-item active" aria-current="page"><?= e($activeCategoryName) ?></li>
+        </ol>
+    </nav>
+    <h1 class="store-title"><?= e($activeCategoryName) ?></h1>
+</section>
 
-<!-- ========== THANH TÌM KIẾM THEO TỪ KHÓA (GET) ========== -->
-<section class="card border mb-4 mt-4">
-    <div class="card-body py-3">
-        <form method="get" action="<?= e(BASE_URL) ?>/client/index.php"
-              class="row g-2 align-items-end">
-            <?php // Giữ nguyên 4 nhóm lọc trong sidebar khi tìm kiếm theo từ khóa. ?>
-            <?php foreach ($filterParams as $paramKey => $paramValue): ?>
-                <?php if ($paramKey !== 'kw' && (string)$paramValue !== ''): ?>
-                    <input type="hidden" name="<?= e($paramKey) ?>" value="<?= e((string)$paramValue) ?>">
-                <?php endif; ?>
-            <?php endforeach; ?>
-
-            <div class="col-sm">
-                <label class="form-label fw-semibold mb-1" for="kw">
-                    <i class="bi bi-search me-1"></i>Tìm kiếm theo tên giày
-                </label>
-                <input class="form-control" type="search" id="kw" name="kw"
-                       value="<?= e($kw) ?>" maxlength="100"
-                       placeholder="Tên giày, VD: Hunter, Biti's">
-            </div>
-            <div class="col-auto d-flex gap-2">
-                <button type="submit" class="btn btn-bitis">
-                    <i class="bi bi-search me-1"></i>Tìm
-                </button>
-                <a class="btn btn-outline-secondary" href="<?= e(BASE_URL) ?>/client/index.php"
-                   title="Xóa toàn bộ bộ lọc">
-                    <i class="bi bi-x-lg"></i>
-                </a>
-            </div>
-        </form>
-
-        <?php if ($priceWarning): ?>
-            <div class="alert alert-warning mt-3 mb-0 py-2" role="alert">
-                <i class="bi bi-exclamation-triangle me-1"></i>
-                Khoảng giá đảo ngược (giá từ lớn hơn giá đến) – vui lòng nhập lại.
-            </div>
+<!-- ========== THANH CÔNG CỤ: BỘ LỌC (ẨN/HIỆN) + TỔNG SỐ SẢN PHẨM ========== -->
+<section class="store-toolbar mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <button type="button" class="btn btn-bitis rounded-pill fw-semibold" id="filterToggleBtn"
+            aria-expanded="<?= $filterOpen ? 'true' : 'false' ?>" aria-controls="storeFilterCol">
+        <i class="bi bi-funnel me-1"></i>Xem bộ lọc (<span id="filterCountBadge"><?= $filterCount ?></span>)
+    </button>
+    <div class="d-flex align-items-center gap-3">
+        <span class="text-muted">
+            Hiển thị <strong><?= count($products) ?></strong> sản phẩm
+        </span>
+        <?php if ($filterCount > 0): ?>
+            <a class="btn btn-outline-secondary btn-sm rounded-pill" href="<?= e(BASE_URL) ?>/client/index.php">
+                <i class="bi bi-x-lg me-1"></i>Xóa bộ lọc
+            </a>
         <?php endif; ?>
     </div>
 </section>
 
 <!-- ========== SIDEBAR BỘ LỌC (TRÁI) + LƯỚI SẢN PHẨM (PHẢI) ========== -->
 <section class="mb-5">
-    <div class="row g-4 align-items-start">
+    <div class="row g-4 align-items-start" id="storeLayout"
+         data-filter-open="<?= $filterOpen ? '1' : '0' ?>">
 
-        <!-- ---------------- SIDEBAR BỘ LỌC ---------------- -->
-        <div class="col-lg-3">
+        <!-- ---------------- SIDEBAR BỘ LỌC (ẩn khi chưa bật "Xem bộ lọc") ---------------- -->
+        <div class="col-12 col-lg-3 store-filter-col" id="storeFilterCol">
             <aside class="store-sidebar" aria-label="Bộ lọc sản phẩm">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h2 class="h6 fw-bold mb-0">
@@ -291,7 +287,12 @@ require_once __DIR__ . '/../includes/header_client.php';
                             <i class="bi bi-cash-coin me-1"></i>Áp dụng giá
                         </button>
                     </form>
-                    <div class="form-text mt-1">Giá hiển thị đã gồm thuế GTGT 8%.</div>
+                    <?php if ($priceWarning): ?>
+                        <div class="form-text text-warning mt-1">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            Khoảng giá đảo ngược – vui lòng nhập lại.
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <!-- 3. Màu sắc -->
@@ -353,17 +354,7 @@ require_once __DIR__ . '/../includes/header_client.php';
         </div>
 
         <!-- ---------------- LƯỚI SẢN PHẨM ---------------- -->
-        <div class="col-lg-9">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <h2 class="section-title mb-0">
-                    <?= $hasFilter ? 'Kết quả tìm kiếm' : 'Sản phẩm nổi bật' ?>
-                </h2>
-                <span class="text-muted">
-                    Tìm thấy <strong><?= count($products) ?></strong> sản phẩm
-                    <?= $hasFilter ? '(đang áp dụng bộ lọc)' : '' ?>
-                </span>
-            </div>
-
+        <div class="col-12 col-lg-9 store-products-col">
             <?php if ($products === []): ?>
                 <div class="card border">
                     <div class="card-body text-center py-5">
@@ -375,8 +366,9 @@ require_once __DIR__ . '/../includes/header_client.php';
                 </div>
             <?php else: ?>
                 <?php
-                // Lưới 3 cột (lg) → 4 cột (xl) theo yêu cầu Chặng 2.
-                $gridCols = 'col-6 col-md-4 col-lg-4 col-xl-3';
+                // Lưới 4 cột (lg+) khi ẩn bộ lọc – CSS #storeLayout[data-filter-open]
+                // tự đổi sang 3 cột khi bật bộ lọc (Chặng 6).
+                $gridCols = 'col-6 col-md-4 col-lg-3 store-item-col';
                 ?>
                 <div class="row g-4 store-grid">
                     <?php foreach ($products as $product): ?>
@@ -391,19 +383,16 @@ require_once __DIR__ . '/../includes/header_client.php';
                                     <?= storefrontProductImage($product) ?>
                                 </a>
                                 <div class="card-body d-flex flex-column">
-                                    <div class="product-meta mb-1"><?= e($product['TenDM']) ?></div>
+                                    <!-- Chấm tròn màu sắc -->
+                                    <?= storefrontColorDots($colorsCard) ?>
+
+                                    <div class="product-meta mt-2 mb-1"><?= e($product['TenDM']) ?></div>
                                     <a class="product-name text-decoration-none text-reset"
                                        href="<?= e($detailUrl) ?>"><?= e($product['TenSP']) ?></a>
 
                                     <div class="product-price mt-2"><?= e(formatVND($product['GiaBan'])) ?></div>
-                                    <div class="product-meta mb-2">Đã bao gồm thuế GTGT 8%</div>
 
-                                    <!-- Chấm tròn màu sắc (Chặng 2) -->
-                                    <div class="mb-2">
-                                        <?= storefrontColorDots($colorsCard) ?>
-                                    </div>
-
-                                    <div class="mb-3">
+                                    <div class="mb-3 mt-2">
                                         <span class="<?= e($stockClass) ?>">
                                             <i class="bi bi-box-seam me-1"></i><?= e($stockText) ?>
                                         </span>
@@ -421,5 +410,22 @@ require_once __DIR__ . '/../includes/header_client.php';
         </div>
     </div>
 </section>
+
+<script>
+    // Bật/tắt cột bộ lọc – JS thuần, không phụ thuộc thư viện (Chặng 6):
+    // mở → cột bộ lọc hiện, lưới 3 cột; đóng → cột ẩn, lưới 4 cột toàn chiều ngang.
+    (function () {
+        var layout = document.getElementById('storeLayout');
+        var btn = document.getElementById('filterToggleBtn');
+        if (!layout || !btn) {
+            return;
+        }
+        btn.addEventListener('click', function () {
+            var open = layout.getAttribute('data-filter-open') === '1';
+            layout.setAttribute('data-filter-open', open ? '0' : '1');
+            btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+        });
+    })();
+</script>
 
 <?php require_once __DIR__ . '/../includes/footer_client.php'; ?>

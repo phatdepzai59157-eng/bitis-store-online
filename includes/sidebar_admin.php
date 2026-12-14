@@ -31,10 +31,10 @@ $menuGroups = [
         ],
     ],
     [
-        'label' => 'Sản phẩm & Kho SKU',
+        'label' => 'Sản phẩm & Kho hàng',
         'display' => 'link',
         'items' => [
-            ['label' => 'Sản phẩm & Kho SKU', 'file' => 'products.php', 'icon' => 'bi-box-seam', 'roles' => [ROLE_ADMIN, ROLE_CASHIER, ROLE_SALES]],
+            ['label' => 'Sản phẩm & Kho hàng', 'file' => 'products.php', 'icon' => 'bi-box-seam', 'roles' => [ROLE_ADMIN, ROLE_CASHIER, ROLE_SALES]],
         ],
     ],
     [
@@ -131,7 +131,7 @@ $menuGroups = [
         <div class="staff-card">
             <div class="staff-name"><?= e($hoTen) ?></div>
             <div class="staff-meta">Mã NV: <?= e($maNv) ?></div>
-            <div class="staff-meta">Chức vụ: <?= e($maCv) ?></div>
+            <div class="staff-meta"><?= e(positionName($maCv)) ?></div>
         </div>
     </div>
 </aside>

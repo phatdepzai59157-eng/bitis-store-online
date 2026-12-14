@@ -8,6 +8,9 @@
  *   - Bảng dòng chi tiết (tên giày, màu, size, SKU, đơn giá, chiết khấu),
  *     tổng tiền, khuyến mãi và trạng thái THANHTOAN.
  *   - Nút "Hủy đơn hàng" (POST + confirm) CHỈ khi TrangThai = 'Chờ xác nhận'.
+ *   - (Chặng 4) Đơn 'Chuyển khoản' CHƯA thanh toán → khung hướng dẫn
+ *     chuyển khoản với nội dung bắt buộc "BITIS [MaHD]" và ghi chú
+ *     đối soát giao dịch trước khi xác nhận thanh toán.
  */
 
 require_once __DIR__ . '/../config/db.php';
@@ -102,6 +105,12 @@ $lines    = $detail['chi_tiet'];
 $trangThai = (string)$order['TrangThai'];
 $laChoDuyet = ($trangThai === ORDER_STATUS_PENDING);
 
+// Chặng 4: đơn Chuyển khoản CHƯA thanh toán → hiển thị khung hướng dẫn
+// chuyển khoản với nội dung bắt buộc "BITIS [MaHD]".
+$canChuyenKhoan = $payment !== null
+    && ($payment['PhuongThucTT'] ?? '') === 'Chuyển khoản'
+    && ($payment['TrangThai'] ?? '') === PAYMENT_STATUS_UNPAID;
+
 $tongTienHang = 0;
 $chietKhauTong = 0;
 foreach ($lines as $line) {
@@ -158,6 +167,38 @@ foreach ($lines as $line) {
                     <?php endif; ?>
                 </div>
             </div>
+
+            <!-- ========== HƯỚNG DẪN CHUYỂN KHOẢN (Chặng 4) ========== -->
+            <?php if ($canChuyenKhoan): ?>
+                <div class="card border border-warning mt-3">
+                    <div class="card-header bg-warning-subtle fw-semibold">
+                        <i class="bi bi-bank me-1"></i>Hướng dẫn chuyển khoản
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-sm-5">
+                                <div class="small text-muted mb-1">Số tiền cần chuyển</div>
+                                <div class="fs-5 fw-bold text-primary">
+                                    <?= e(formatVND((int)$order['TongTien'])) ?>
+                                </div>
+                            </div>
+                            <div class="col-sm-7">
+                                <div class="small text-muted mb-1">
+                                    Nội dung chuyển khoản <span class="text-danger fw-semibold">(BẮT BUỘC)</span>
+                                </div>
+                                <div class="border rounded bg-light px-3 py-2 fw-bold text-center"
+                                     style="letter-spacing: 1px; font-size: 1.05rem;">
+                                    BITIS <?= e($maHD) ?>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="alert alert-warning py-2 mb-0 mt-3 small">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            Đơn hàng sẽ được xác nhận thanh toán sau khi cửa hàng đối soát giao dịch.
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
 
             <!-- Chi tiết sản phẩm -->
             <div class="card border mt-3">
@@ -245,10 +286,20 @@ foreach ($lines as $line) {
                         <span class="text-muted">Loại đơn</span>
                         <span><?= e($order['LoaiHoaDon']) ?></span>
                     </div>
+                    <?php $rcv = parseReceiverAddress((string)($order['DiaChiGiaoHang'] ?? '')); ?>
+                    <?php if ($rcv['ten'] !== ''): ?>
+                        <div class="d-flex justify-content-between mb-2 align-items-start">
+                            <span class="text-muted">Người nhận</span>
+                            <span class="text-end" style="max-width: 60%;">
+                                <?= e($rcv['ten']) ?><br>
+                                <small class="text-muted"><i class="bi bi-telephone me-1"></i><?= e($rcv['sdt']) ?></small>
+                            </span>
+                        </div>
+                    <?php endif; ?>
                     <div class="d-flex justify-content-between mb-2 align-items-start">
                         <span class="text-muted">Địa chỉ giao hàng</span>
                         <span class="text-end" style="max-width: 60%;">
-                            <?= e((string)($order['DiaChiGiaoHang'] ?? '—')) ?>
+                            <?= e($rcv['dia_chi'] !== '' ? $rcv['dia_chi'] : '—') ?>
                         </span>
                     </div>
                     <?php if (($order['MaKM'] ?? '') !== '' && $promo !== null): ?>

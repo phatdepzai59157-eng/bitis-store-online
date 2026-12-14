@@ -227,7 +227,7 @@ $ngayLap = ($hoDon['NgayLap'] ?? '') !== ''
         <table class="rc-table">
             <thead>
                 <tr>
-                    <th>Mã SKU</th>
+                    <th>Mã sản phẩm</th>
                     <th class="num">Đơn giá</th>
                     <th class="num">SL</th>
                     <th class="num">CK</th>
