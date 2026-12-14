@@ -141,3 +141,118 @@ function getLowStockVariants(PDO $pdo): array
 
     return $stmt->fetchAll();
 }
+
+/* ============================================================
+ * CHẶNG 3 – Bổ sung Dashboard (hàm MỚI, không sửa hàm cũ)
+ * ============================================================ */
+
+/**
+ * Lợi nhuận gộp ước tính theo khoảng ngày (Chặng 3).
+ *
+ *   Lợi nhuận gộp = Doanh thu thực − Giá vốn hàng bán
+ *   Giá vốn hàng bán = Σ (SL bán trong kỳ × giá vốn nhập bình gia quyền
+ *                        của biến thể đó – lấy từ CHITIETPHIEUNHAP
+ *                        của phiếu "Đã nhập kho").
+ *
+ * Lưu ý "ước tính": không điều chỉnh hoàn trả đổi trả trong phần giá vốn.
+ *
+ * @param string $from Ngày bắt đầu YYYY-MM-DD.
+ * @param string $to   Ngày kết thúc YYYY-MM-DD.
+ * @return array{
+ *   doanh_thu_thuc: float, gia_von_hang_ban: float,
+ *   loi_nhuan_gop: float, so_duong_ban: int
+ * }
+ */
+function getGrossProfitSummary(PDO $pdo, string $from, string $to): array
+{
+    // 1) Doanh thu thực – tái sử dụng hàm US25 (không sửa đổi).
+    $doanhThuThuc = (float)getRevenueSummary($pdo, $from, $to)['doanh_thu_thuc'];
+
+    // 2) Giá vốn hàng bán trong kỳ.
+    $stmt = $pdo->prepare(
+        "SELECT COALESCE(SUM(ct.SoLuong * COALESCE(gia.von_binh_quan, 0)), 0) AS GiaVonHangBan,
+                COALESCE(SUM(ct.SoLuong), 0) AS SoLuongBan
+         FROM CHITIETHOADON ct
+         JOIN HOADON hd ON hd.MaHD = ct.MaHD
+         JOIN BIENTHE_SANPHAM bt ON bt.MaBienThe = ct.MaBienThe
+         LEFT JOIN (
+             SELECT ctpn.MaBienThe,
+                    SUM(ctpn.SoLuongNhap * ctpn.DonGiaNhap)
+                        / NULLIF(SUM(ctpn.SoLuongNhap), 0) AS von_binh_quan
+             FROM CHITIETPHIEUNHAP ctpn
+             JOIN PHIEUNHAP pn ON pn.MaPN = ctpn.MaPN
+             WHERE pn.TrangThai = 'Đã nhập kho'
+             GROUP BY ctpn.MaBienThe
+         ) gia ON gia.MaBienThe = bt.MaBienThe
+         WHERE hd.TrangThai = 'Hoàn thành'
+           AND DATE(hd.NgayLap) BETWEEN :from AND :to"
+    );
+    $stmt->execute([':from' => $from, ':to' => $to]);
+    $row = $stmt->fetch() ?: [];
+
+    $giaVon     = (float)($row['GiaVonHangBan'] ?? 0);
+    $soLuongBan = (int)($row['SoLuongBan'] ?? 0);
+
+    return [
+        'doanh_thu_thuc'   => $doanhThuThuc,
+        'gia_von_hang_ban' => $giaVon,
+        'loi_nhuan_gop'    => $doanhThuThuc - $giaVon,
+        'so_duong_ban'     => $soLuongBan,
+    ];
+}
+
+/**
+ * Biến động Nhập – Xuất – Tồn theo từng biến thể SKU (Chặng 3).
+ *
+ * - Nhập : SL nhập trong kỳ (PHIEUNHAP "Đã nhập kho").
+ * - Xuất : SL bán trong kỳ (HOADON "Hoàn thành").
+ * - Tồn  : BIENTHE_SANPHAM.SoLuongTon hiện tại.
+ *
+ * @param string $from Ngày bắt đầu YYYY-MM-DD.
+ * @param string $to   Ngày kết thúc YYYY-MM-DD.
+ * @return array Each row: MaSKU, TenSP, TenMau, TenKT,
+ *               SoLuongNhap, SoLuongXuat, SoLuongTon.
+ */
+function getStockMovementBySku(PDO $pdo, string $from, string $to): array
+{
+    // Dùng 4 tên tham số riêng vì PDO ATTR_EMULATE_PREPARES = false
+    // không cho dùng lại cùng một tên placeholder.
+    $stmt = $pdo->prepare(
+        "SELECT bt.MaSKU,
+                sp.TenSP,
+                ms.TenMau,
+                kt.TenKT,
+                bt.SoLuongTon,
+                COALESCE(nhap.SoLuongNhap, 0) AS SoLuongNhap,
+                COALESCE(xuat.SoLuongXuat, 0) AS SoLuongXuat
+         FROM BIENTHE_SANPHAM bt
+         JOIN SANPHAM sp ON sp.MaSP = bt.MaSP
+         JOIN MAUSAC ms ON ms.MaMau = bt.MaMau
+         JOIN KICHTHUOC kt ON kt.MaKT = bt.MaKT
+         LEFT JOIN (
+             SELECT ctpn.MaBienThe, SUM(ctpn.SoLuongNhap) AS SoLuongNhap
+             FROM CHITIETPHIEUNHAP ctpn
+             JOIN PHIEUNHAP pn ON pn.MaPN = ctpn.MaPN
+             WHERE pn.TrangThai = 'Đã nhập kho'
+               AND DATE(pn.NgayNhap) BETWEEN :from_nhap AND :to_nhap
+             GROUP BY ctpn.MaBienThe
+         ) nhap ON nhap.MaBienThe = bt.MaBienThe
+         LEFT JOIN (
+             SELECT ct.MaBienThe, SUM(ct.SoLuong) AS SoLuongXuat
+             FROM CHITIETHOADON ct
+             JOIN HOADON hd ON hd.MaHD = ct.MaHD
+             WHERE hd.TrangThai = 'Hoàn thành'
+               AND DATE(hd.NgayLap) BETWEEN :from_xuat AND :to_xuat
+             GROUP BY ct.MaBienThe
+         ) xuat ON xuat.MaBienThe = bt.MaBienThe
+         ORDER BY bt.MaSKU"
+    );
+    $stmt->execute([
+        ':from_nhap' => $from,
+        ':to_nhap'   => $to,
+        ':from_xuat' => $from,
+        ':to_xuat'   => $to,
+    ]);
+
+    return $stmt->fetchAll();
+}

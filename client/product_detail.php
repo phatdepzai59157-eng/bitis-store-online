@@ -78,6 +78,86 @@ foreach ($variants as $v) {
     $totalStock += (int)$v['SoLuongTon'];
 }
 
+/* ------------------------------------------------------------
+ * 2b. Dữ liệu cho Chặng 2 (bộ sưu tập ảnh theo màu, size hết hàng,
+ *     tồn kho tại CHTT Huế 2, bảng quy đổi kích cỡ)
+ * ------------------------------------------------------------ */
+// CHTT Huế 2 = Cửa hàng Tiếp Thị Biti's Huế 2 (cửa hàng duy nhất của dự án).
+$storeShortName = 'CHTT Huế 2';
+
+// Số đôi còn theo TỪNG kích cỡ (cộng mọi màu) → size hết hàng bị làm mờ/gạch chéo.
+$stockBySize = [];
+foreach ($variants as $v) {
+    $maKT          = (string)$v['MaKT'];
+    $stockBySize[$maKT] = ($stockBySize[$maKT] ?? 0) + (int)$v['SoLuongTon'];
+}
+
+// Tổ hợp Màu–Size CÓ biến thể nhưng SoLuongTon = 0 → JS làm mờ nút tương ứng.
+$emptyComboList = [];
+foreach ($variants as $v) {
+    if ((int)$v['SoLuongTon'] <= 0) {
+        $emptyComboList[] = $v['MaMau'] . ':' . $v['MaKT'];
+    }
+}
+$emptyComboStr = implode(',', $emptyComboList);
+
+// Bộ sưu tập ảnh theo màu: gom thumbnail theo MaMau (ảnh chưa gắn màu → nhóm riêng).
+$imagesByColor = [];
+$commonImages  = [];
+foreach ($imageRows as $row) {
+    if ($row['maMau'] === null) {
+        $commonImages[] = $row;
+        continue;
+    }
+    if (!isset($imagesByColor[$row['maMau']])) {
+        $imagesByColor[$row['maMau']] = [
+            'tenMau' => (string)$row['tenMau'],
+            'rows'   => [],
+        ];
+    }
+    $imagesByColor[$row['maMau']]['rows'][] = $row;
+}
+
+// Số đôi còn hàng tại CHTT Huế 2 (tổng tồn mọi biến thể của sản phẩm).
+$storeStockText = $totalStock > 0
+    ? 'Còn ' . $totalStock . ' đôi tại ' . $storeShortName
+    : 'Hết hàng tại ' . $storeShortName;
+$storeStockClass = $totalStock > 0 ? 'stock-store-badge' : 'stock-store-badge is-out';
+
+// Bảng quy đổi kích cỡ giày Biti's (Size EU – Size US – độ dài bàn chân cm).
+$sizeGuide = [
+    ['eu' => '34', 'us' => '3.5', 'cm' => '21.5'],
+    ['eu' => '35', 'us' => '4',   'cm' => '22.0'],
+    ['eu' => '36', 'us' => '5',   'cm' => '22.5'],
+    ['eu' => '37', 'us' => '5.5', 'cm' => '23.0'],
+    ['eu' => '38', 'us' => '6.5', 'cm' => '24.0'],
+    ['eu' => '39', 'us' => '7',   'cm' => '24.5'],
+    ['eu' => '40', 'us' => '7.5', 'cm' => '25.0'],
+    ['eu' => '41', 'us' => '8.5', 'cm' => '25.5'],
+    ['eu' => '42', 'us' => '9',   'cm' => '26.5'],
+    ['eu' => '43', 'us' => '10',  'cm' => '27.0'],
+    ['eu' => '44', 'us' => '10.5','cm' => '27.5'],
+    ['eu' => '45', 'us' => '11.5','cm' => '28.5'],
+];
+$availableSizes = array_column($sizes, 'TenKT');
+
+// Danh sách nhóm ảnh để render "Bộ sưu tập ảnh theo màu" trong 1 vòng lặp.
+$imageGroups = [];
+foreach ($imagesByColor as $maMauColor => $group) {
+    $imageGroups[] = [
+        'label' => $group['tenMau'],
+        'maMau' => $maMauColor,
+        'rows'  => $group['rows'],
+    ];
+}
+if ($commonImages !== []) {
+    $imageGroups[] = [
+        'label' => 'Ảnh chung',
+        'maMau' => null,
+        'rows'  => $commonImages,
+    ];
+}
+
 // Trạng thái bán: sản phẩm Tạm ẩn hoặc chưa có biến thể → chặn thêm giỏ hàng.
 $isSelling   = $prod !== null && $prod['TrangThai'] === PRODUCT_STATUS_SELLING;
 $hasVariant  = ($colors !== [] && $sizes !== []);
@@ -123,6 +203,7 @@ require_once __DIR__ . '/../includes/header_client.php';
          data-ma-sp="<?= e($prod['MaSP']) ?>"
          data-url-check="<?= e(BASE_URL) ?>/api/check_variant.php"
          data-combos="<?= e($comboStr) ?>"
+         data-empty="<?= e($emptyComboStr) ?>"
          data-buy-blocked="<?= $buyBlocked ? '1' : '0' ?>">
 
         <div class="row g-4 mb-5">
@@ -130,8 +211,7 @@ require_once __DIR__ . '/../includes/header_client.php';
             <div class="col-lg-6">
                 <?php if ($coverUrl !== ''): ?>
                     <img id="anh_chinh"
-                         class="rounded border w-100 bg-light"
-                         style="aspect-ratio: 4 / 3; object-fit: cover;"
+                         class="rounded border w-100"
                          src="<?= e($coverUrl) ?>"
                          data-cover-src="<?= e($coverUrl) ?>"
                          alt="<?= e($prod['TenSP']) ?>">
@@ -148,20 +228,40 @@ require_once __DIR__ . '/../includes/header_client.php';
                 <?php endif; ?>
 
                 <?php if ($imageRows !== []): ?>
-                    <div class="d-flex flex-wrap gap-2 mt-3">
-                        <?php foreach ($imageRows as $row): ?>
-                            <button type="button"
-                                    class="js-thumb btn p-0 border rounded position-relative"
-                                    data-ma-mau="<?= $row['maMau'] !== null ? e($row['maMau']) : '' ?>"
-                                    data-src="<?= e($row['url']) ?>"
-                                    title="<?= $row['maMau'] !== null ? 'Ảnh màu ' . e($row['tenMau']) : 'Ảnh sản phẩm' ?>">
-                                <img src="<?= e($row['url']) ?>"
-                                     alt="<?= $row['maMau'] !== null ? e($row['tenMau']) : e($prod['TenSP']) ?>"
-                                     style="width: 72px; height: 72px; object-fit: cover; display: block;">
-                                <?php if ($row['isCover']): ?>
-                                    <span class="position-absolute top-0 start-0 badge text-bg-primary small">Ảnh chính</span>
-                                <?php endif; ?>
-                            </button>
+                    <!-- Bộ sưu tập ảnh theo màu (Chặng 2) -->
+                    <div class="mt-3">
+                        <div class="option-label">Bộ sưu tập ảnh theo màu</div>
+
+                        <?php foreach ($imageGroups as $group): ?>
+                            <div class="mb-2">
+                                <div class="d-flex align-items-center gap-2 mb-1 small fw-semibold">
+                                    <?php if ($group['maMau'] !== null): ?>
+                                        <span class="color-dot"
+                                              style="background-color:<?= e(colorHexByName($group['label'])) ?>"></span>
+                                        <span><?= e($group['label']) ?></span>
+                                        <span class="text-muted fw-normal">(<?= count($group['rows']) ?> ảnh)</span>
+                                    <?php else: ?>
+                                        <i class="bi bi-images text-muted"></i>
+                                        <span class="text-muted"><?= e($group['label']) ?></span>
+                                    <?php endif; ?>
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-2">
+                                    <?php foreach ($group['rows'] as $row): ?>
+                                        <button type="button"
+                                                class="js-thumb btn p-0 border rounded position-relative"
+                                                data-ma-mau="<?= $row['maMau'] !== null ? e($row['maMau']) : '' ?>"
+                                                data-src="<?= e($row['url']) ?>"
+                                                title="<?= $row['maMau'] !== null ? 'Ảnh màu ' . e($row['tenMau']) : 'Ảnh sản phẩm' ?>">
+                                            <img src="<?= e($row['url']) ?>"
+                                                 alt="<?= $row['maMau'] !== null ? e($row['tenMau']) : e($prod['TenSP']) ?>">
+                                            <?php if ($row['isCover']): ?>
+                                                <span class="position-absolute top-0 start-0 badge text-bg-primary small">Ảnh chính</span>
+                                            <?php endif; ?>
+                                        </button>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
                         <?php endforeach; ?>
                     </div>
                 <?php endif; ?>
@@ -182,6 +282,13 @@ require_once __DIR__ . '/../includes/header_client.php';
                 <div class="d-flex flex-wrap align-items-baseline gap-3 mb-1">
                     <span class="fs-3 fw-bold text-primary"><?= e(formatVND($prod['GiaBan'])) ?></span>
                     <span class="text-muted small">Giá đã bao gồm thuế GTGT 8%</span>
+                </div>
+
+                <!-- Số đôi còn hàng tại CHTT Huế 2 (Chặng 2) -->
+                <div class="mb-3">
+                    <span class="<?= e($storeStockClass) ?>">
+                        <i class="bi bi-shop"></i><?= e($storeStockText) ?>
+                    </span>
                 </div>
 
                 <?php if ($prod['MoTa'] !== null && $prod['MoTa'] !== ''): ?>
@@ -222,19 +329,43 @@ require_once __DIR__ . '/../includes/header_client.php';
 
                 <!-- ---------- CHỌN KÍCH CỠ ---------- -->
                 <div class="mb-3">
-                    <div class="option-label">Kích cỡ (Size)</div>
-                    <?php if ($sizes === []): ?>
-                        <span class="text-muted">Chưa có size nào.</span>
-                    <?php else: ?>
-                        <?php foreach ($sizes as $size): ?>
-                            <button type="button"
-                                    class="btn-pill-option js-size"
-                                    data-ma-kt="<?= e($size['MaKT']) ?>"
-                                    aria-pressed="false">
-                                <?= e($size['TenKT']) ?>
-                            </button>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="option-label mb-0">Kích cỡ (Size)</div>
+                        <button type="button" class="btn btn-outline-primary btn-sm"
+                                data-bs-toggle="modal" data-bs-target="#modalBangQuyDoiSize">
+                            <i class="bi bi-ruler me-1"></i>Bảng quy đổi kích cỡ giày Biti's
+                        </button>
+                    </div>
+
+                    <div class="mt-2">
+                        <?php if ($sizes === []): ?>
+                            <span class="text-muted">Chưa có size nào.</span>
+                        <?php else: ?>
+                            <?php foreach ($sizes as $size): ?>
+                                <?php
+                                $tonSize   = (int)($stockBySize[$size['MaKT']] ?? 0);
+                                $isOutSize = ($tonSize <= 0);
+                                ?>
+                                <button type="button"
+                                        class="btn-size-option js-size"
+                                        data-ma-kt="<?= e($size['MaKT']) ?>"
+                                        data-out="<?= $isOutSize ? '1' : '0' ?>"
+                                        <?= $isOutSize ? 'disabled aria-disabled="true"' : '' ?>
+                                        title="<?= $isOutSize
+                                            ? 'Size ' . e($size['TenKT']) . ' đã hết hàng'
+                                            : 'Size ' . e($size['TenKT']) . ' – còn ' . $tonSize . ' đôi' ?>"
+                                        aria-pressed="false">
+                                    <?= e($size['TenKT']) ?>
+                                </button>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+
+                    <div class="size-out-note mt-1">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Size bị <strong>gạch chéo / làm mờ</strong> = đã hết hàng
+                        tại <?= e($storeShortName) ?>.
+                    </div>
                 </div>
 
                 <!-- ---------- MÃ SKU + TỒN KHO TỨC THÌ ---------- -->
@@ -247,7 +378,7 @@ require_once __DIR__ . '/../includes/header_client.php';
                             <code id="sku_hien_thi" class="fs-6">—</code>
                         </div>
                         <div class="col-auto">
-                            <span class="option-label mb-0">Tồn kho:</span>
+                            <span class="option-label mb-0">Tồn kho tại <?= e($storeShortName) ?>:</span>
                         </div>
                         <div class="col-auto">
                             <span id="ton_kho_hien_thi" class="text-muted">Chọn Màu sắc và Kích cỡ</span>
@@ -293,6 +424,73 @@ require_once __DIR__ . '/../includes/header_client.php';
             </div>
         </div>
     </div><!-- /#product-variant -->
+
+    <!-- ========== MODAL: BẢNG QUY ĐỔI KÍCH CỠ GIÀY BITI'S (Chặng 2) ========== -->
+    <div class="modal fade" id="modalBangQuyDoiSize" tabindex="-1"
+         aria-labelledby="modalBangQuyDoiSizeLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5 fw-bold" id="modalBangQuyDoiSizeLabel">
+                        <i class="bi bi-ruler me-1"></i>Bảng quy đổi kích cỡ giày Biti's
+                    </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                            aria-label="Đóng"></button>
+                </div>
+
+                <div class="modal-body">
+                    <p class="text-muted small mb-3">
+                        <i class="bi bi-lightbulb me-1"></i>
+                        Cách chọn size: đặt gót chân vào tường, đo khoảng cách từ tường
+                        đến đầu ngón chân dài nhất, rồi đối chiếu cột
+                        <strong>Độ dài bàn chân (cm)</strong> bên dưới.
+                        Nên chọn size lớn hơn 0.5 cm nếu bàn chân rộng hoặc mang vớ dày.
+                    </p>
+
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover align-middle mb-0 size-guide-table">
+                            <thead class="table-light">
+                                <tr>
+                                    <th scope="col">Size (EU)</th>
+                                    <th scope="col">Size (US)</th>
+                                    <th scope="col">Độ dài bàn chân (cm)</th>
+                                    <th scope="col">Sản phẩm này</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($sizeGuide as $guide): ?>
+                                    <?php $hasThisSize = in_array($guide['eu'], $availableSizes, true); ?>
+                                    <tr class="<?= $hasThisSize ? 'table-success' : '' ?>">
+                                        <td class="fw-bold"><?= e($guide['eu']) ?></td>
+                                        <td><?= e($guide['us']) ?></td>
+                                        <td><?= e($guide['cm']) ?></td>
+                                        <td>
+                                            <?php if ($hasThisSize): ?>
+                                                <span class="badge text-bg-success">Đang bán</span>
+                                            <?php else: ?>
+                                                <span class="text-muted">—</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="form-text mt-2">
+                        Bảng quy đổi mang tính tham khảo – mỗi dòng giày Biti's có thể
+                        chênh lệch ±0.5 cm.
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-bitis" data-bs-dismiss="modal">
+                        <i class="bi bi-check-lg me-1"></i>Đã hiểu
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
 <?php endif; ?>
 

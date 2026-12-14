@@ -84,18 +84,18 @@ try {
     /* ============================================================
      * 1. searchSkuForPos() – tìm nhanh SKU (US14)
      * ============================================================ */
-    $rows = searchSkuForPos($pdo, 'DSM075033DEN39');   // MaSKU đúng của BT006
+    $rows = searchSkuForPos($pdo, 'HSM008602NAD39');   // MaSKU đúng của BT006
     check('sku_ma_dung_1_dong', count($rows) === 1
         && $rows[0]['MaBienThe'] === 'BT006'
-        && $rows[0]['MaSKU'] === 'DSM075033DEN39');
+        && $rows[0]['MaSKU'] === 'HSM008602NAD39');
     check('sku_cot_day_du', count($rows) === 1
         && array_keys($rows[0]) === ['MaBienThe', 'MaSKU', 'TenSP', 'TenMau', 'TenKT', 'GiaBan', 'SoLuongTon']);
     check('sku_gia_va_ton_int', count($rows) === 1
-        && $rows[0]['GiaBan'] === 899000 && is_int($rows[0]['GiaBan'])
+        && $rows[0]['GiaBan'] === 765000 && is_int($rows[0]['GiaBan'])
         && $rows[0]['SoLuongTon'] === 18 && is_int($rows[0]['SoLuongTon']));
     check('sku_ten_mau_size', count($rows) === 1
-        && $rows[0]['TenSP'] === 'Giày Thể Thao Nam Biti\'s Hunter Street'
-        && $rows[0]['TenMau'] === 'Đen' && $rows[0]['TenKT'] === '39');
+        && $rows[0]['TenSP'] === 'Giày Thể Thao Nam Biti\'s Hunter Street HSM008602'
+        && $rows[0]['TenMau'] === 'Nâu Đậm' && $rows[0]['TenKT'] === '39');
 
     $rows = searchSkuForPos($pdo, 'Hunter');   // theo TenSP → BT005 + BT006 (SP001)
     $got  = array_column($rows, 'MaBienThe');
@@ -113,9 +113,9 @@ try {
 
     // Biến thể hết hàng phải BỊ LOẠI khỏi kết quả tìm kiếm.
     $pdo->exec("UPDATE BIENTHE_SANPHAM SET SoLuongTon = 0 WHERE MaBienThe = 'BT007'");
-    check('sku_loai_het_hang', searchSkuForPos($pdo, 'BEW006600TRG38') === []);
+    check('sku_loai_het_hang', searchSkuForPos($pdo, 'BPW008988DEF38') === []);
     $pdo->exec("UPDATE BIENTHE_SANPHAM SET SoLuongTon = 15 WHERE MaBienThe = 'BT007'");
-    $back = searchSkuForPos($pdo, 'BEW006600TRG38');
+    $back = searchSkuForPos($pdo, 'BPW008988DEF38');
     check('sku_het_hang_phuc_hoi', count($back) === 1 && $back[0]['MaBienThe'] === 'BT007');
 
     /* ============================================================
@@ -187,21 +187,21 @@ try {
     // Vượt tồn kho (BT005 đang có 20 đôi theo mẫu).
     $r = createPosOrder($pdo, 'NV002', [['ma_bien_the' => 'BT005', 'so_luong' => 21]],
         'Tiền mặt', 50000000);
-    check('pos_vuot_ton', $r['error'] === 'Sản phẩm "Giày Thể Thao Nam Biti\'s Hunter Street" chỉ còn 20 đôi trong kho.'
+    check('pos_vuot_ton', $r['error'] === 'Sản phẩm "Giày Thể Thao Nam Biti\'s Hunter Street HSM008602" chỉ còn 20 đôi trong kho.'
         && $r['ma_hd'] === '');
 
     // Hết hàng (tạm hạ BT007 về 0 rồi khôi phục ngay).
     $pdo->exec("UPDATE BIENTHE_SANPHAM SET SoLuongTon = 0 WHERE MaBienThe = 'BT007'");
     $r = createPosOrder($pdo, 'NV002', [['ma_bien_the' => 'BT007', 'so_luong' => 1]],
         'Tiền mặt', 500000);
-    check('pos_het_hang', $r['error'] === 'Sản phẩm "Giày Sandal Nữ Biti\'s Quai Ngang" đã hết hàng.'
+    check('pos_het_hang', $r['error'] === 'Sản phẩm "Giày Sandal Nữ Biti\'s Glowy BPW008988" đã hết hàng.'
         && $r['ma_hd'] === '');
     $pdo->exec("UPDATE BIENTHE_SANPHAM SET SoLuongTon = 15 WHERE MaBienThe = 'BT007'");
 
-    // Tiền mặt đưa không đủ (BT006 ×1 = 899.000).
+    // Tiền mặt đưa không đủ (BT006 ×1 = 765.000).
     $r = createPosOrder($pdo, 'NV002', [['ma_bien_the' => 'BT006', 'so_luong' => 1]],
         'Tiền mặt', 500000);
-    check('pos_tien_thieu', $r['error'] === 'Số tiền khách đưa không đủ. Cần thu tối thiểu 899.000 ₫.'
+    check('pos_tien_thieu', $r['error'] === 'Số tiền khách đưa không đủ. Cần thu tối thiểu 765.000 ₫.'
         && $r['ma_hd'] === '');
 
     check('pos_validate_khong_tao_don', (int)$pdo->query('SELECT COUNT(*) FROM HOADON')->fetchColumn()
@@ -212,7 +212,7 @@ try {
 
     /* ============================================================
      * 4. ĐƠN POS 1 – khách vãng lai, tiền mặt, không khuyến mãi
-     *    BT006 ×2 × 899.000 = 1.798.000, khách đưa 2.000.000
+     *    BT006 ×2 × 765.000 = 1.530.000, khách đưa 2.000.000
      * ============================================================ */
     $r = createPosOrder($pdo, 'NV002', [['ma_bien_the' => 'BT006', 'so_luong' => 2]],
         'Tiền mặt', 2000000);
@@ -221,7 +221,7 @@ try {
 
     check('pos1_thanh_cong', $r['error'] === ''
         && preg_match('/^HD\d{3}$/', $maHD1) === 1
-        && $r['tong_tien'] === 1798000
+        && $r['tong_tien'] === 1530000
         && $r['giam_gia'] === 0
         && $r['so_dong'] === 1);
 
@@ -233,7 +233,7 @@ try {
         && $hd1['MaKH'] === null                    // khách vãng lai
         && $hd1['MaKM'] === null
         && $hd1['DiaChiGiaoHang'] === null
-        && (float)$hd1['TongTien'] === 1798000.0
+        && (float)$hd1['TongTien'] === 1530000.0
         && (float)$hd1['TienKhachTra'] === 2000000.0
         && $hd1['NgayLap'] !== null && $hd1['NgayLap'] !== '');
 
@@ -241,13 +241,13 @@ try {
     check('pos1_chitiet', $ct1 !== []
         && $ct1['MaBienThe'] === 'BT006'
         && (int)$ct1['SoLuong'] === 2
-        && (float)$ct1['DonGia'] === 899000.0       // chốt giá lúc bán
+        && (float)$ct1['DonGia'] === 765000.0       // chốt giá lúc bán
         && (float)$ct1['ChietKhau'] === 0.0);
 
     $tt1 = rowById($pdo, 'THANHTOAN', 'MaHD', $maHD1);
     check('pos1_thanhtoan', $tt1 !== []
         && $tt1['PhuongThucTT'] === 'Tiền mặt'
-        && (float)$tt1['SoTien'] === 1798000.0
+        && (float)$tt1['SoTien'] === 1530000.0
         && $tt1['TrangThai'] === 'Đã thanh toán'
         && $tt1['NgayThanhToan'] !== null && $tt1['NgayThanhToan'] !== '');
 
@@ -260,7 +260,7 @@ try {
 
     /* ============================================================
      * 5. ĐƠN POS 2 – khách KH002, mã BITIS50K (−50.000), chuyển khoản
-     *    BT005 ×1 (899.000) + BT007 ×1 (369.000) = 1.268.000 → 1.218.000
+     *    BT005 ×1 (765.000) + BT007 ×1 (640.000) = 1.405.000 → 1.355.000
      * ============================================================ */
     $r = createPosOrder($pdo, 'NV002', [
         ['ma_bien_the' => 'BT005', 'so_luong' => 1],
@@ -271,7 +271,7 @@ try {
 
     check('pos2_thanh_cong', $r['error'] === ''
         && preg_match('/^HD\d{3}$/', $maHD2) === 1
-        && $r['tong_tien'] === 1218000
+        && $r['tong_tien'] === 1355000
         && $r['giam_gia'] === 50000
         && $r['so_dong'] === 2);
 
@@ -283,25 +283,25 @@ try {
         && $hd2['MaKM'] === 'KM001'
         && $hd2['MaNV'] === 'NV002'
         && $hd2['DiaChiGiaoHang'] === null
-        && (float)$hd2['TongTien'] === 1218000.0
-        && (float)$hd2['TienKhachTra'] === 1218000.0);   // chuyển khoản = tổng tiền
+        && (float)$hd2['TongTien'] === 1355000.0
+        && (float)$hd2['TienKhachTra'] === 1355000.0);   // chuyển khoản = tổng tiền
 
-    // Phân bổ ChietKhau: dòng 1 = round(899.000×50.000/1.268.000) = 35.450;
-    // dòng cuối nhận phần dư = 14.550.
+    // Phân bổ ChietKhau: dòng 1 = round(765.000×50.000/1.405.000) = 27.224;
+    // dòng cuối nhận phần dư = 22.776.
     $stmt = $pdo->prepare('SELECT MaBienThe, DonGia, ChietKhau FROM CHITIETHOADON
                            WHERE MaHD = :ma_hd ORDER BY MaCTHD');
     $stmt->execute([':ma_hd' => $maHD2]);
     $ct2 = $stmt->fetchAll();
     check('pos2_2_dong', count($ct2) === 2);
     check('pos2_chiet_khau', $ct2[0]['MaBienThe'] === 'BT005'
-        && (float)$ct2[0]['ChietKhau'] === 35450.0
+        && (float)$ct2[0]['ChietKhau'] === 27224.0
         && $ct2[1]['MaBienThe'] === 'BT007'
-        && (float)$ct2[1]['ChietKhau'] === 14550.0);
+        && (float)$ct2[1]['ChietKhau'] === 22776.0);
 
     $tt2 = rowById($pdo, 'THANHTOAN', 'MaHD', $maHD2);
     check('pos2_thanhtoan', $tt2 !== []
         && $tt2['PhuongThucTT'] === 'Chuyển khoản'
-        && (float)$tt2['SoTien'] === 1218000.0
+        && (float)$tt2['SoTien'] === 1355000.0
         && $tt2['TrangThai'] === 'Đã thanh toán'
         && $tt2['NgayThanhToan'] !== null);
 
@@ -313,18 +313,18 @@ try {
 
     /* ============================================================
      * 6. ĐƠN POS 3 – dòng trùng biến thể được GỘP, tiền mặt đúng bằng tổng
-     *    BT001 ×1 + BT001 ×2 = ×3 × 175.000 = 525.000 (đưa đúng 525.000)
+     *    BT001 ×1 + BT001 ×2 = ×3 × 475.000 = 1.425.000 (đưa đúng 1.425.000)
      * ============================================================ */
     $r = createPosOrder($pdo, 'NV001', [
         ['ma_bien_the' => 'BT001', 'so_luong' => 1],
         ['ma_bien_the' => 'BT001', 'so_luong' => 2],
-    ], 'Tiền mặt', 525000, 'KH001');
+    ], 'Tiền mặt', 1425000, 'KH001');
     $createdMaHD[] = $r['ma_hd'];
     $maHD3 = $r['ma_hd'];
 
     check('pos3_gop_dong', $r['error'] === ''
         && $r['so_dong'] === 1                      // gộp thành 1 dòng chi tiết
-        && $r['tong_tien'] === 525000
+        && $r['tong_tien'] === 1425000
         && $r['giam_gia'] === 0);
 
     $ct3 = onlyDetail($pdo, $maHD3);
@@ -334,7 +334,7 @@ try {
 
     $hd3 = rowById($pdo, 'HOADON', 'MaHD', $maHD3);
     check('pos3_tien_mat_dung_bang', $hd3 !== []
-        && (float)$hd3['TienKhachTra'] === 525000.0   // >= tổng → hợp lệ
+        && (float)$hd3['TienKhachTra'] === 1425000.0   // >= tổng → hợp lệ
         && $hd3['MaKH'] === 'KH001'
         && $hd3['MaNV'] === 'NV001');
 
@@ -351,7 +351,7 @@ try {
     check('inv1_hoadon', $inv['ho_don']['MaHD'] === $maHD1
         && $inv['ho_don']['LoaiHoaDon'] === 'Tại quầy'
         && $inv['ho_don']['TrangThai'] === 'Hoàn thành'
-        && (float)$inv['ho_don']['TongTien'] === 1798000.0
+        && (float)$inv['ho_don']['TongTien'] === 1530000.0
         && (float)$inv['ho_don']['TienKhachTra'] === 2000000.0
         && $inv['ho_don']['TenNhanVien'] === 'Nguyễn Thị Thu');
     check('inv1_khach_vang_lai', $inv['khach_hang'] === null);
@@ -360,13 +360,13 @@ try {
         && $inv['thanhtoan']['PhuongThucTT'] === 'Tiền mặt'
         && $inv['thanhtoan']['TrangThai'] === 'Đã thanh toán');
     check('inv1_chi_tiet', count($inv['chi_tiet']) === 1
-        && $inv['chi_tiet'][0]['TenSP'] === 'Giày Thể Thao Nam Biti\'s Hunter Street'
-        && $inv['chi_tiet'][0]['TenMau'] === 'Đen'
+        && $inv['chi_tiet'][0]['TenSP'] === 'Giày Thể Thao Nam Biti\'s Hunter Street HSM008602'
+        && $inv['chi_tiet'][0]['TenMau'] === 'Nâu Đậm'
         && $inv['chi_tiet'][0]['TenKT'] === '39'
-        && $inv['chi_tiet'][0]['MaSKU'] === 'DSM075033DEN39'
+        && $inv['chi_tiet'][0]['MaSKU'] === 'HSM008602NAD39'
         && (int)$inv['chi_tiet'][0]['SoLuong'] === 2
-        && (float)$inv['chi_tiet'][0]['DonGia'] === 899000.0
-        && (float)$inv['chi_tiet'][0]['ThanhTien'] === 1798000.0);
+        && (float)$inv['chi_tiet'][0]['DonGia'] === 765000.0
+        && (float)$inv['chi_tiet'][0]['ThanhTien'] === 1530000.0);
 
     $inv = getInvoiceForPrint($pdo, $maHD2);
     check('inv2_khach_km', $inv !== null
@@ -376,7 +376,7 @@ try {
         && $inv['khuyen_mai']['MaKM'] === 'KM001'
         && $inv['khuyen_mai']['MaCode'] === 'BITIS50K'
         && count($inv['chi_tiet']) === 2
-        && (float)$inv['ho_don']['TongTien'] === 1218000.0);
+        && (float)$inv['ho_don']['TongTien'] === 1355000.0);
 
     // Hóa đơn mẫu POS (HD003 có khách KH001) và đơn Online (DH002).
     // Lưu ý: trạng thái DH002 do người dùng thay đổi khi test trên trình duyệt
@@ -386,7 +386,7 @@ try {
         && $inv['khach_hang']['HoTen'] === 'Dương Ánh'
         && $inv['khuyen_mai'] === null
         && $inv['thanhtoan']['PhuongThucTT'] === 'Tiền mặt'
-        && (float)$inv['thanhtoan']['SoTien'] === 334000.0);
+        && (float)$inv['thanhtoan']['SoTien'] === 360000.0);
     $inv = getInvoiceForPrint($pdo, 'DH002');
     check('inv_dh002_online', $inv !== null
         && $inv['ho_don']['LoaiHoaDon'] === 'Trực tuyến'

@@ -66,7 +66,7 @@ try {
         && $kh001Orders[0]['TrangThai'] === 'Hoàn thành'
         && $kh001Orders[0]['PhuongThucTT'] === 'Tiền mặt'
         && $kh001Orders[0]['TrangThaiThanhToan'] === 'Đã thanh toán'
-        && (int)$kh001Orders[0]['TongTien'] === 334000
+        && (int)$kh001Orders[0]['TongTien'] === 360000
         && (int)$kh001Orders[0]['SoLuongSanPham'] === 1
         && (int)$kh001Orders[0]['SoDongSanPham'] === 1);
 
@@ -86,7 +86,7 @@ try {
         && $kh003Orders[0]['PhuongThucTT'] === 'Chuyển khoản'
         && $kh003Orders[0]['TrangThaiThanhToan'] === 'Chưa thanh toán'
         && $kh003Orders[0]['NgayThanhToan'] === null
-        && (int)$kh003Orders[0]['TongTien'] === 1798000
+        && (int)$kh003Orders[0]['TongTien'] === 1530000
         && (int)$kh003Orders[0]['SoLuongSanPham'] === 2      // BT006 ×2
         && (int)$kh003Orders[0]['SoDongSanPham'] === 1);
 
@@ -109,12 +109,12 @@ try {
         && $order['LoaiHoaDon'] === 'Trực tuyến'
         && $order['TrangThai'] === 'Chờ xác nhận'
         && $order['DiaChiGiaoHang'] === '56 Bến Nghé, P. Phú Hội, TP. Huế'
-        && (int)$order['TongTien'] === 1798000);
+        && (int)$order['TongTien'] === 1530000);
 
     $pay = $detail['thanhtoan'];
     check('detail_thanhtoan', $pay !== null
         && $pay['PhuongThucTT'] === 'Chuyển khoản'
-        && (int)$pay['SoTien'] === 1798000
+        && (int)$pay['SoTien'] === 1530000
         && $pay['NgayThanhToan'] === null
         && $pay['TrangThai'] === 'Chưa thanh toán');
 
@@ -125,9 +125,9 @@ try {
     $line = $lines[0] ?? [];
     check('detail_dong_sp', ($line['MaBienThe'] ?? '') === 'BT006'
         && (int)($line['SoLuong'] ?? 0) === 2
-        && (int)($line['DonGia'] ?? 0) === 899000
+        && (int)($line['DonGia'] ?? 0) === 765000
         && (int)($line['ChietKhau'] ?? 0) === 0
-        && (int)($line['ThanhTien'] ?? 0) === 1798000);
+        && (int)($line['ThanhTien'] ?? 0) === 1530000);
     check('detail_ten_mau_size_sku', ($line['TenSP'] ?? '') !== ''
         && ($line['TenMau'] ?? '') !== ''
         && ($line['TenKT'] ?? '') === '39'
@@ -155,7 +155,7 @@ try {
     check('add_bt007', addToCart($pdo, $maKHTest, 'BT007', 1)['error'] === '');
     $r1 = createOnlineOrder($pdo, $maKHTest, 'Địa chỉ test 1', 'COD');
     $createdMaHD[] = $r1['ma_hd'];
-    check('don_1_tao', $r1['error'] === '' && $r1['tong_tien'] === 369000);
+    check('don_1_tao', $r1['error'] === '' && $r1['tong_tien'] === 640000);
 
     check('add_bt007_lan_2', addToCart($pdo, $maKHTest, 'BT007', 1)['error'] === '');
     $r2 = createOnlineOrder($pdo, $maKHTest, 'Địa chỉ test 2', 'Chuyển khoản');

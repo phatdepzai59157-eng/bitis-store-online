@@ -55,13 +55,13 @@ try {
     $byMa = array_column($all, null, 'MaSP');
 
     // Ảnh đại diện.
-    check('anh_dai_dien_sp001', $byMa['SP001']['AnhDaiDien'] === 'assets/images/products/hunter_street_trang.jpg');
-    check('anh_dai_dien_sp002', $byMa['SP002']['AnhDaiDien'] === 'assets/images/products/sandal_nu_den.jpg');
-    check('anh_dai_dien_sp005', $byMa['SP005']['AnhDaiDien'] === 'assets/images/products/sandal_begai_cam.jpg');
+    check('anh_dai_dien_sp001', $byMa['SP001']['AnhDaiDien'] === 'assets/images/products/hsm008602_trang.webp');
+    check('anh_dai_dien_sp002', $byMa['SP002']['AnhDaiDien'] === 'assets/images/products/bpw008988_den.webp');
+    check('anh_dai_dien_sp005', $byMa['SP005']['AnhDaiDien'] === 'assets/images/products/beg007700_xanhlacay.webp');
 
     // GiaBan đã gồm VAT – chỉ đọc nguyên giá, không cộng thêm.
-    check('gia_sp001_nguyen', (int)$byMa['SP001']['GiaBan'] === 899000);
-    check('gia_sp004_nguyen', (int)$byMa['SP004']['GiaBan'] === 175000);
+    check('gia_sp001_nguyen', (int)$byMa['SP001']['GiaBan'] === 765000);
+    check('gia_sp004_nguyen', (int)$byMa['SP004']['GiaBan'] === 475000);
 
     // TongTonKho = tổng SoLuongTon mọi biến thể.
     check('ton_sp001_38', (int)$byMa['SP001']['TongTonKho'] === 38);   // 20 + 18
@@ -95,11 +95,11 @@ try {
     /* ============================================================
      * 4. min_price / max_price
      * ============================================================ */
-    check('gia_tu_300k_3', count(getStorefrontProducts($pdo, ['min_price' => '300000'])) === 3);  // SP001, SP002, SP005
-    check('gia_den_200k_2', count(getStorefrontProducts($pdo, ['max_price' => '200000'])) === 2);  // SP003, SP004
-    check('khoang_gia_2', count(getStorefrontProducts($pdo, ['min_price' => '300000', 'max_price' => '400000'])) === 2);
+    check('gia_tu_300k_4', count(getStorefrontProducts($pdo, ['min_price' => '300000'])) === 4);  // SP001, SP002, SP004, SP005
+    check('gia_den_250k_1', count(getStorefrontProducts($pdo, ['max_price' => '250000'])) === 1);  // SP003
+    check('khoang_gia_1', count(getStorefrontProducts($pdo, ['min_price' => '300000', 'max_price' => '400000'])) === 1); // SP005
 
-    $r = getStorefrontProducts($pdo, ['min_price' => '899000', 'max_price' => '899000']);
+    $r = getStorefrontProducts($pdo, ['min_price' => '765000', 'max_price' => '765000']);
     check('gia_bien_gioi_1', count($r) === 1 && $r[0]['MaSP'] === 'SP001');
 
     // Giá trị không phải số → bỏ lọc (vẫn 5).
@@ -109,8 +109,8 @@ try {
     /* ============================================================
      * 5. ma_mau / ma_kt
      * ============================================================ */
-    check('mau_m01_4', count(getStorefrontProducts($pdo, ['ma_mau' => 'M01'])) === 4);   // SP001-004
-    check('mau_m02_2', count(getStorefrontProducts($pdo, ['ma_mau' => 'M02'])) === 2);   // SP001, SP002
+    check('mau_m01_2', count(getStorefrontProducts($pdo, ['ma_mau' => 'M01'])) === 2);   // SP002, SP003
+    check('mau_m02_1', count(getStorefrontProducts($pdo, ['ma_mau' => 'M02'])) === 1);   // SP001
     check('mau_m03_1', count(getStorefrontProducts($pdo, ['ma_mau' => 'M03'])) === 1);   // SP005
     check('mau_khong_ton_tai_0', count(getStorefrontProducts($pdo, ['ma_mau' => 'M99'])) === 0);
 
@@ -128,8 +128,8 @@ try {
 
     $r = getStorefrontProducts($pdo, ['ma_mau' => 'M01', 'ma_kt' => 'S39']);
     $map = array_column($r, null, 'MaSP');
-    check('mau_va_size_3', count($r) === 3);
-    check('mau_va_size_ton_sp001_18', (int)$map['SP001']['TongTonKho'] === 18);
+    check('mau_va_size_1', count($r) === 1);   // chỉ SP003 (BT002)
+    check('mau_va_size_ton_sp003_39', (int)$map['SP003']['TongTonKho'] === 39);
 
     /* ============================================================
      * 6. Ghép đồng thời nhiều bộ lọc
@@ -142,12 +142,12 @@ try {
     check('kw_va_dm_1', count(getStorefrontProducts($pdo, ['keyword' => 'Sandal', 'ma_dm' => 'DM04'])) === 1);
 
     check('kw_gia_va_mau_1', count(getStorefrontProducts($pdo, [
-        'keyword' => 'Dép', 'max_price' => '200000', 'ma_mau' => 'M01',
-    ])) === 2);   // SP003 + SP004
+        'keyword' => 'Dép', 'max_price' => '250000', 'ma_mau' => 'M01',
+    ])) === 1);   // SP003 (Dép Nữ 225.000, màu M01)
 
     check('dm_gia_va_size_1', count(getStorefrontProducts($pdo, [
-        'ma_dm' => 'DM01', 'min_price' => '800000', 'ma_kt' => 'S40',
-    ])) === 1);
+        'ma_dm' => 'DM01', 'min_price' => '700000', 'ma_kt' => 'S40',
+    ])) === 1);   // SP001 (765.000, size S40)
 
     check('loc_rong_khong_anh_huong', count(getStorefrontProducts($pdo, [
         'keyword' => '', 'ma_dm' => '', 'min_price' => '', 'max_price' => '',
@@ -258,7 +258,7 @@ try {
             'KICHTHUOC' => (int)$pdo->query('SELECT COUNT(*) FROM KICHTHUOC')->fetchColumn(),
         ];
         $expected = [
-            'SANPHAM' => 5, 'BIENTHE' => 7, 'HINHANH' => 7,
+            'SANPHAM' => 5, 'BIENTHE' => 7, 'HINHANH' => 6,
             'DANHMUC' => 5, 'MAUSAC' => 4, 'KICHTHUOC' => 5,
         ];
         $cleanOk = $left === $expected;

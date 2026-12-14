@@ -105,7 +105,7 @@ try {
         && $dh002['TrangThai'] === 'Chờ xác nhận'
         && $dh002['PhuongThucTT'] === 'Chuyển khoản'
         && $dh002['TrangThaiThanhToan'] === 'Chưa thanh toán'
-        && (int)$dh002['TongTien'] === 1798000
+        && (int)$dh002['TongTien'] === 1530000
         && (int)$dh002['SoLuongSanPham'] === 2
         && (int)$dh002['SoDongSanPham'] === 1
         && $dh002['DiaChiGiaoHang'] !== ''
@@ -294,7 +294,7 @@ try {
 
     $r = updateOnlineOrderStatus($pdo, $rD['ma_hd'], ORDER_STATUS_CONFIRMED, 'NV002');
     check('us16_thieu_kho_loi', $r['error'] !== ''
-        && str_contains($r['error'], 'BEW006600DEN37')
+        && str_contains($r['error'], 'BPW008988DEF37')
         && str_contains($r['error'], 'không đủ'));
     check('us16_thieu_kho_rollback', hdStatus($pdo, $rD['ma_hd']) === ORDER_STATUS_PENDING
         && stockOf($pdo, 'BT003') === $bt003Before);

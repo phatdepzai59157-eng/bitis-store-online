@@ -113,18 +113,18 @@ try {
         === 'Giỏ hàng đang trống. Vui lòng thêm sản phẩm trước khi đặt hàng.');
 
     /* ============================================================
-     * 4. ĐƠN A – COD, KHÔNG KHUYẾN MÃI (BT007×2 + BT005×1 = 1.637.000)
+     * 4. ĐƠN A – COD, KHÔNG KHUYẾN MÃI (BT007×2 + BT005×1 = 2.045.000)
      * ============================================================ */
     check('add_bt007_x2', addToCart($pdo, $maKHTest, 'BT007', 2)['error'] === '');
     check('add_bt005_x1', addToCart($pdo, $maKHTest, 'BT005', 1)['error'] === '');
-    check('gio_truoc_dat', getCartTotalAmount($pdo, $maKHTest) === 2 * 369000 + 899000);
+    check('gio_truoc_dat', getCartTotalAmount($pdo, $maKHTest) === 2 * 640000 + 765000);
 
     $r = createOnlineOrder($pdo, $maKHTest, $addr, 'COD');
     $maHD_A = $r['ma_hd'];
     $createdMaHD[] = $maHD_A;
 
     check('don_a_thanh_cong', $r['error'] === ''
-        && $r['tong_tien'] === 1637000
+        && $r['tong_tien'] === 2045000
         && $r['giam_gia'] === 0
         && $r['so_dong'] === 2);
     check('don_a_ma_dh', (bool)preg_match('/^DH\d{3}$/', $maHD_A)
@@ -138,7 +138,7 @@ try {
         && $hd['LoaiHoaDon'] === 'Trực tuyến'
         && $hd['TrangThai'] === 'Chờ xác nhận'  // chờ US16 duyệt & mới trừ kho
         && $hd['TienKhachTra'] === null
-        && (int)$hd['TongTien'] === 1637000
+        && (int)$hd['TongTien'] === 2045000
         && $hd['DiaChiGiaoHang'] === $addr
         && $hd['NgayLap'] !== null && $hd['NgayLap'] !== '');
 
@@ -159,10 +159,10 @@ try {
     check('don_a_chitiet_2_dong', count($ctRows) === 2
         && isset($ctMap['BT007'], $ctMap['BT005']));
     check('don_a_chot_gia', (int)$ctMap['BT007']['SoLuong'] === 2
-        && (int)$ctMap['BT007']['DonGia'] === 369000
+        && (int)$ctMap['BT007']['DonGia'] === 640000
         && (int)$ctMap['BT007']['ChietKhau'] === 0
         && (int)$ctMap['BT005']['SoLuong'] === 1
-        && (int)$ctMap['BT005']['DonGia'] === 899000
+        && (int)$ctMap['BT005']['DonGia'] === 765000
         && (int)$ctMap['BT005']['ChietKhau'] === 0);
     check('don_a_tong_theo_ct', $tinhTong === (int)$hd['TongTien']);
     check('don_a_ma_cthd_moi', (bool)preg_match('/^CTHD\d{3}$/', $ctRows[0]['MaCTHD'] ?? ''));
@@ -173,7 +173,7 @@ try {
     $ttRows = $ttRows->fetchAll(PDO::FETCH_ASSOC);
     check('don_a_thanhtoan', count($ttRows) === 1
         && $ttRows[0]['PhuongThucTT'] === 'COD'
-        && (int)$ttRows[0]['SoTien'] === 1637000
+        && (int)$ttRows[0]['SoTien'] === 2045000
         && $ttRows[0]['NgayThanhToan'] === null          // chưa thu tiền
         && $ttRows[0]['TrangThai'] === 'Chưa thanh toán');
 
@@ -191,8 +191,8 @@ try {
 
     check('don_b_thanh_cong', $r['error'] === ''
         && $r['ma_hd'] !== $maHD_A
-        && $r['tong_tien'] === 332100     // 369.000 − 36.900
-        && $r['giam_gia'] === 36900
+        && $r['tong_tien'] === 576000      // 640.000 − 64.000
+        && $r['giam_gia'] === 64000
         && $r['so_dong'] === 1);
 
     $hdB = rowById($pdo, 'HOADON', 'MaHD', $maHD_B);
@@ -202,19 +202,19 @@ try {
         && $hdB['TrangThai'] === 'Chờ xác nhận'
         && $hdB['MaNV'] === null
         && $hdB['TienKhachTra'] === null
-        && (int)$hdB['TongTien'] === 332100);
+        && (int)$hdB['TongTien'] === 576000);
 
     $ctB = rowById($pdo, 'CHITIETHOADON', 'MaHD', $maHD_B);
     check('don_b_chitiet_chiet_khau', $ctB !== []
         && $ctB['MaBienThe'] === 'BT007'
         && (int)$ctB['SoLuong'] === 1
-        && (int)$ctB['DonGia'] === 369000     // chốt giá tại thời điểm mua
-        && (int)$ctB['ChietKhau'] === 36900);
+        && (int)$ctB['DonGia'] === 640000     // chốt giá tại thời điểm mua
+        && (int)$ctB['ChietKhau'] === 64000);
 
     $ttB = rowById($pdo, 'THANHTOAN', 'MaHD', $maHD_B);
     check('don_b_thanhtoan', $ttB !== []
         && $ttB['PhuongThucTT'] === 'Chuyển khoản'
-        && (int)$ttB['SoTien'] === 332100
+        && (int)$ttB['SoTien'] === 576000
         && $ttB['NgayThanhToan'] === null
         && $ttB['TrangThai'] === 'Chưa thanh toán');
 
@@ -286,8 +286,8 @@ try {
      * ============================================================ */
     $r = createOnlineOrder($pdo, $maKHTest, $addr, 'COD', 'bitis10');   // chữ thường
     $createdMaHD[] = $r['ma_hd'];
-    // Giỏ lúc này: BT007×1 + BT005×5 = 369.000 + 4.495.000 = 4.864.000.
-    $subtotalC = 369000 + 5 * 899000;
+    // Giỏ lúc này: BT007×1 + BT005×5 = 640.000 + 3.825.000 = 4.465.000.
+    $subtotalC = 640000 + 5 * 765000;
     $giamC     = (int)round($subtotalC * 10 / 100);
     check('don_c_sau_chan', $r['error'] === ''
         && $r['tong_tien'] === $subtotalC - $giamC

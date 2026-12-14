@@ -53,15 +53,15 @@ try {
     $sp1 = $byMa['SP001'] ?? null;
     check('summary_sp001_ten_dm', ($sp1['TenDM'] ?? '') === "Giày Thể Thao Biti's Hunter");
     check('summary_sp001_anh_dai_dien',
-        ($sp1['AnhDaiDien'] ?? '') === 'assets/images/products/hunter_street_trang.jpg');
+        ($sp1['AnhDaiDien'] ?? '') === 'assets/images/products/hsm008602_trang.webp');
     check('summary_sp001_tong_ton', (int)($sp1['TongTon'] ?? -1) === 38);   // BT005=20 + BT006=18
     check('summary_sp001_so_bien_the', (int)($sp1['SoLuongBienThe'] ?? -1) === 2);
-    check('summary_sp001_gia', (int)($sp1['GiaBan'] ?? -1) === 899000);
+    check('summary_sp001_gia', (int)($sp1['GiaBan'] ?? -1) === 765000);
 
     $sp2 = $byMa['SP002'] ?? null;
     check('summary_sp002_tong_ton', (int)($sp2['TongTon'] ?? -1) === 44);   // BT003=29 + BT007=15
     check('summary_sp002_anh_dai_dien',
-        ($sp2['AnhDaiDien'] ?? '') === 'assets/images/products/sandal_nu_den.jpg');
+        ($sp2['AnhDaiDien'] ?? '') === 'assets/images/products/bpw008988_den.webp');
 
     // SP003 có 1 biến thể BT002 (39)
     $sp3 = $byMa['SP003'] ?? null;
@@ -73,10 +73,10 @@ try {
     check('summary_kw_ten_sp', count($r) === 2);   // SP002 + SP005
 
     /* --- tìm theo MaSKU --- */
-    $r = getProductsWithSummary($pdo, 'DSM075033');
+    $r = getProductsWithSummary($pdo, 'HSM008602');
     check('summary_kw_ma_sku', count($r) === 1 && $r[0]['MaSP'] === 'SP001');
 
-    $r = getProductsWithSummary($pdo, 'BEW006600');
+    $r = getProductsWithSummary($pdo, 'BPW008988');
     check('summary_kw_ma_sku_2', count($r) === 1 && $r[0]['MaSP'] === 'SP002');
 
     $r = getProductsWithSummary($pdo, 'khong_ton_tai_xyz');
@@ -104,7 +104,7 @@ try {
      * ============================================================ */
     $sp = getProductById($pdo, 'SP001');
     check('product_by_id_ok', $sp !== null);
-    check('product_by_id_ten', ($sp['TenSP'] ?? '') === "Giày Thể Thao Nam Biti's Hunter Street");
+    check('product_by_id_ten', ($sp['TenSP'] ?? '') === "Giày Thể Thao Nam Biti's Hunter Street HSM008602");
     check('product_by_id_ten_dm', ($sp['TenDM'] ?? '') === "Giày Thể Thao Biti's Hunter");
     check('product_by_id_ma_dm', ($sp['MaDM'] ?? '') === 'DM01');
     check('product_by_id_thuong_hieu', ($sp['ThuongHieu'] ?? '') === "Biti's Hunter");
@@ -116,12 +116,12 @@ try {
      * ============================================================ */
     $vars = getVariantsByProduct($pdo, 'SP001');
     check('variants_sp001_2', count($vars) === 2);
-    // Sắp xếp theo MaMau → M01 (Đen, S39, BT006) trước M02 (Trắng, S40, BT005)
-    check('variants_sp001_dau_tien', ($vars[0]['MaBienThe'] ?? '') === 'BT006');
-    check('variants_sp001_mau_dau', ($vars[0]['TenMau'] ?? '') === 'Đen' && ($vars[0]['TenKT'] ?? '') === '39');
-    check('variants_sp001_ton_dau', (int)($vars[0]['SoLuongTon'] ?? -1) === 18);
-    check('variants_sp001_thu_hai', ($vars[1]['MaBienThe'] ?? '') === 'BT005');
-    check('variants_sp001_sku', ($vars[1]['MaSKU'] ?? '') === 'DSM075033TRG40');
+    // Sắp xếp theo MaMau → M02 (Trắng, S40, BT005) trước M04 (Nâu Đậm, S39, BT006)
+    check('variants_sp001_dau_tien', ($vars[0]['MaBienThe'] ?? '') === 'BT005');
+    check('variants_sp001_mau_dau', ($vars[0]['TenMau'] ?? '') === 'Trắng' && ($vars[0]['TenKT'] ?? '') === '40');
+    check('variants_sp001_ton_dau', (int)($vars[0]['SoLuongTon'] ?? -1) === 20);
+    check('variants_sp001_thu_hai', ($vars[1]['MaBienThe'] ?? '') === 'BT006');
+    check('variants_sp001_sku', ($vars[1]['MaSKU'] ?? '') === 'HSM008602NAD39');
 
     check('variants_sp_khong_ton_tai_rong', getVariantsByProduct($pdo, 'SP999') === []);
 
@@ -133,12 +133,12 @@ try {
     check('images_sp001_dau_la_dai_dien', (int)($imgs[0]['LaAnhDaiDien'] ?? -1) === 1);
     check('images_sp001_mau_dau', ($imgs[0]['TenMau'] ?? '') === 'Trắng');
     check('images_sp001_duong_dan', ($imgs[0]['DuongDanAnh'] ?? '')
-        === 'assets/images/products/hunter_street_trang.jpg');
+        === 'assets/images/products/hsm008602_trang.webp');
     check('images_sp001_thu_hai_khong_dai_dien', (int)($imgs[1]['LaAnhDaiDien'] ?? -1) === 0);
-    check('images_sp001_ma_mau_thu_hai', ($imgs[1]['MaMau'] ?? '') === 'M01');
+    check('images_sp001_ma_mau_thu_hai', ($imgs[1]['MaMau'] ?? '') === 'M04');
 
     $imgs2 = getImagesByProduct($pdo, 'SP002');
-    check('images_sp002_2', count($imgs2) === 2 && (int)$imgs2[0]['LaAnhDaiDien'] === 1);
+    check('images_sp002_1', count($imgs2) === 1 && (int)$imgs2[0]['LaAnhDaiDien'] === 1);
     check('images_sp_khong_ton_tai_rong', getImagesByProduct($pdo, 'SP999') === []);
 
     /* ============================================================
@@ -150,28 +150,28 @@ try {
     $r = searchVariantsQuick($pdo, 'Hunter');
     check('quick_kw_ten_sp', count($r) === 2);   // SP001 có 2 biến thể
 
-    $r = searchVariantsQuick($pdo, 'DSM075033');
+    $r = searchVariantsQuick($pdo, 'HSM008602');
     check('quick_kw_ma_sku', count($r) === 2);
 
     $r = searchVariantsQuick($pdo, 'khong_ton_tai_xyz');
     check('quick_kw_khong_khop', count($r) === 0);
 
     $r = searchVariantsQuick($pdo, '', 'M01');
-    check('quick_loc_mau', count($r) === 4);     // BT001, BT002, BT003, BT006
+    check('quick_loc_mau', count($r) === 3);     // BT002, BT003, BT007
 
     $r = searchVariantsQuick($pdo, '', '', 'S39');
     check('quick_loc_size', count($r) === 3);    // BT001, BT002, BT006
 
     $r = searchVariantsQuick($pdo, '', 'M01', 'S39');
-    check('quick_loc_mau_va_size', count($r) === 3);
+    check('quick_loc_mau_va_size', count($r) === 1);   // BT002
 
-    $r = searchVariantsQuick($pdo, 'Sandal', 'M02');   // keyword + maMau
-    check('quick_kw_va_mau', count($r) === 1 && $r[0]['MaSKU'] === 'BEW006600TRG38');
+    $r = searchVariantsQuick($pdo, 'Hunter', 'M04');   // keyword + maMau
+    check('quick_kw_va_mau', count($r) === 1 && $r[0]['MaSKU'] === 'HSM008602NAD39');
 
-    $row = searchVariantsQuick($pdo, 'DSM075033DEN39')[0] ?? [];
+    $row = searchVariantsQuick($pdo, 'HSM008602NAD39')[0] ?? [];
     check('quick_dong_day_du', ($row['TenSP'] ?? '') !== ''
-        && (int)($row['GiaBan'] ?? -1) === 899000
-        && ($row['TenMau'] ?? '') === 'Đen'
+        && (int)($row['GiaBan'] ?? -1) === 765000
+        && ($row['TenMau'] ?? '') === 'Nâu Đậm'
         && ($row['TenKT'] ?? '') === '39'
         && ($row['TenDM'] ?? '') !== ''
         && ($row['TrangThaiSP'] ?? '') === 'Đang bán'
@@ -296,7 +296,7 @@ try {
 
     // Trùng MaSKU (của BT006 trên SP001).
     check('variant_trung_sku',
-        str_contains(addVariant($pdo, $maSP, 'M01', 'S37', 'DSM075033DEN39', 1)['error'], 'đã tồn tại'));
+        str_contains(addVariant($pdo, $maSP, 'M01', 'S37', 'HSM008602NAD39', 1)['error'], 'đã tồn tại'));
 
     // Trùng cặp (MaSP, MaMau, MaKT) – đã có TESTUS12SKU1 ở (M01, S34).
     check('variant_trung_cap',
@@ -314,11 +314,11 @@ try {
     $r = addProductImage($pdo, $maSP, 'M01', 'assets/images/products/test_us12_a.jpg', 0);
     check('image_add_thuong_ok', $r['error'] === '' && str_starts_with((string)$r['ma_hinh_anh'], 'HA'));
     $ha1 = $r['ma_hinh_anh'];
-    check('image_add_ma_tiep_teo', $ha1 === 'HA008');
+    check('image_add_ma_tiep_teo', $ha1 === 'HA007');
 
     // 8.2 Ảnh đại diện → ảnh cũ của cùng MaSP phải reset về 0.
     $r = addProductImage($pdo, $maSP, 'M02', 'assets/images/products/test_us12_b.jpg', 1);
-    check('image_add_dai_dien_ok', $r['error'] === '' && $r['ma_hinh_anh'] === 'HA009');
+    check('image_add_dai_dien_ok', $r['error'] === '' && $r['ma_hinh_anh'] === 'HA008');
     $ha2 = $r['ma_hinh_anh'];
 
     $imgs = getImagesByProduct($pdo, $maSP);
@@ -329,7 +329,7 @@ try {
 
     // 8.3 Ảnh đại diện thứ 2 → chỉ ảnh mới nhất là đại diện.
     $r = addProductImage($pdo, $maSP, null, 'assets/images/products/test_us12_c.jpg', 1);
-    check('image_add_dai_dien_2_ok', $r['error'] === '' && $r['ma_hinh_anh'] === 'HA010');
+    check('image_add_dai_dien_2_ok', $r['error'] === '' && $r['ma_hinh_anh'] === 'HA009');
     $ha3 = $r['ma_hinh_anh'];
 
     $imgs = getImagesByProduct($pdo, $maSP);
@@ -411,7 +411,7 @@ try {
             'KICHTHUOC' => (int)$pdo->query('SELECT COUNT(*) FROM KICHTHUOC')->fetchColumn(),
         ];
         $expected = [
-            'SANPHAM' => 5, 'BIENTHE' => 7, 'HINHANH' => 7,
+            'SANPHAM' => 5, 'BIENTHE' => 7, 'HINHANH' => 6,
             'DANHMUC' => 5, 'MAUSAC' => 4, 'KICHTHUOC' => 5,
         ];
         $cleanOk = $left === $expected;

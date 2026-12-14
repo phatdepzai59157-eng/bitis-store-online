@@ -48,22 +48,22 @@ try {
     /* ============================================================
      * 1. getVariantByAttributes – dữ liệu mẫu
      * ============================================================ */
-    // SP001: BT005 (Trắng, 40, 20 đôi) và BT006 (Đen, 39, 18 đôi).
+    // SP001: BT005 (Trắng/S40, 20 đôi) và BT006 (Nâu Đậm/S39, 18 đôi).
     $v = getVariantByAttributes($pdo, 'SP001', 'M02', 'S40');
     check('va_tra_ve_mang', is_array($v));
     check('va_sp001_trang_40', $v !== false
         && $v['MaBienThe'] === 'BT005'
-        && $v['MaSKU'] === 'DSM075033TRG40'
+        && $v['MaSKU'] === 'HSM008602TRG40'
         && (int)$v['SoLuongTon'] === 20);
 
-    $v = getVariantByAttributes($pdo, 'SP001', 'M01', 'S39');
-    check('va_sp001_den_39', $v !== false
+    $v = getVariantByAttributes($pdo, 'SP001', 'M04', 'S39');
+    check('va_sp001_naudam_39', $v !== false
         && $v['MaBienThe'] === 'BT006'
-        && $v['MaSKU'] === 'DSM075033DEN39'
+        && $v['MaSKU'] === 'HSM008602NAD39'
         && (int)$v['SoLuongTon'] === 18);
 
     // Chỉ đúng 3 khóa theo yêu cầu.
-    $v = getVariantByAttributes($pdo, 'SP001', 'M01', 'S39');
+    $v = getVariantByAttributes($pdo, 'SP001', 'M04', 'S39');
     check('va_dung_3_khoa', $v !== false && array_keys($v) === ['MaBienThe', 'MaSKU', 'SoLuongTon']);
 
     // Các tổ hợp KHÔNG tồn tại → false.
@@ -78,7 +78,7 @@ try {
     check('va_ma_mau_rong', getVariantByAttributes($pdo, 'SP001', '', 'S39') === false);
     check('va_ma_kt_rong', getVariantByAttributes($pdo, 'SP001', 'M01', '') === false);
     check('va_tat_ca_rong', getVariantByAttributes($pdo, '', '', '') === false);
-    check('va_dau_cach', getVariantByAttributes($pdo, '  SP001  ', ' M01 ', ' S39 ') !== false);
+    check('va_dau_cach', getVariantByAttributes($pdo, '  SP001  ', ' M04 ', ' S39 ') !== false);
 
     // SQL injection phải trả false chứ không trả dữ liệu.
     check('va_sql_injection', getVariantByAttributes($pdo, "SP001' OR '1'='1", 'M01', 'S39') === false);
@@ -87,7 +87,7 @@ try {
     check('va_sp002_den_37', getVariantByAttributes($pdo, 'SP002', 'M01', 'S37') !== false
         && getVariantByAttributes($pdo, 'SP002', 'M01', 'S37')['MaBienThe'] === 'BT003'
         && (int)getVariantByAttributes($pdo, 'SP002', 'M01', 'S37')['SoLuongTon'] === 29);
-    check('va_sp002_trang_38', getVariantByAttributes($pdo, 'SP002', 'M02', 'S38')['MaBienThe'] === 'BT007');
+    check('va_sp002_nau_38', getVariantByAttributes($pdo, 'SP002', 'M01', 'S38')['MaBienThe'] === 'BT007');
     check('va_sp005_cam_34', getVariantByAttributes($pdo, 'SP005', 'M03', 'S34')['MaBienThe'] === 'BT004'
         && (int)getVariantByAttributes($pdo, 'SP005', 'M03', 'S34')['SoLuongTon'] === 30);
 
@@ -112,17 +112,17 @@ try {
      * ============================================================ */
     $c = getColorsByProduct($pdo, 'SP001');
     check('colors_sp001_2', count($c) === 2);
-    check('colors_sp001_sap_xep', $c[0]['MaMau'] === 'M01' && $c[0]['TenMau'] === 'Đen'
-        && $c[1]['MaMau'] === 'M02' && $c[1]['TenMau'] === 'Trắng');
+    check('colors_sp001_sap_xep', $c[0]['MaMau'] === 'M02' && $c[0]['TenMau'] === 'Trắng'
+        && $c[1]['MaMau'] === 'M04' && $c[1]['TenMau'] === 'Nâu Đậm');
 
     $c = getColorsByProduct($pdo, 'SP002');
-    check('colors_sp002_2', count($c) === 2 && $c[0]['MaMau'] === 'M01' && $c[1]['MaMau'] === 'M02');
+    check('colors_sp002_1', count($c) === 1 && $c[0]['MaMau'] === 'M01');
 
     $c = getColorsByProduct($pdo, 'SP003');
     check('colors_sp003_1', count($c) === 1 && $c[0]['MaMau'] === 'M01' && $c[0]['TenMau'] === 'Đen');
 
     $c = getColorsByProduct($pdo, 'SP005');
-    check('colors_sp005_cam', count($c) === 1 && $c[0]['MaMau'] === 'M03' && $c[0]['TenMau'] === 'Cam');
+    check('colors_sp005_xanh', count($c) === 1 && $c[0]['MaMau'] === 'M03' && $c[0]['TenMau'] === 'Xanh Lá Cây');
 
     check('colors_sp_khong_ton_tai', getColorsByProduct($pdo, 'SP999') === []);
     check('colors_ma_rong', getColorsByProduct($pdo, '') === []);
@@ -161,15 +161,15 @@ try {
             $byMau[$img['MaMau']] = $img['DuongDanAnh'];
         }
     }
-    check('images_anh_theo_mau_day_du', isset($byMau['M01'], $byMau['M02']));
-    check('images_anh_m02_trang', $byMau['M02'] === 'assets/images/products/hunter_street_trang.jpg');
-    check('images_anh_m01_den', $byMau['M01'] === 'assets/images/products/hunter_street_den.jpg');
+    check('images_anh_theo_mau_day_du', isset($byMau['M02'], $byMau['M04']));
+    check('images_anh_m02_trang', $byMau['M02'] === 'assets/images/products/hsm008602_trang.webp');
+    check('images_anh_m04_naudam', $byMau['M04'] === 'assets/images/products/hsm008602_naudam.webp');
     check('images_dai_dien_la_m02', (int)$imgs[0]['LaAnhDaiDien'] === 1 && $imgs[0]['MaMau'] === 'M02');
 
-    // SP002 có ảnh M01 (đại diện) + M02.
+    // SP002 chỉ có 1 ảnh (M01 – đại diện).
     $imgs = getImagesByProduct($pdo, 'SP002');
     $maus = array_values(array_filter(array_column($imgs, 'MaMau')));
-    check('images_sp002_2_mau', count($imgs) === 2 && in_array('M01', $maus, true) && in_array('M02', $maus, true));
+    check('images_sp002_1_mau', count($imgs) === 1 && in_array('M01', $maus, true));
 
     // SP003 chỉ có 1 ảnh (không có ảnh màu khác) – JS phải giữ nguyên ảnh khi chọn màu không có ảnh.
     check('images_sp003_1', count(getImagesByProduct($pdo, 'SP003')) === 1);
@@ -183,7 +183,7 @@ try {
         $realCombos[] = $v['MaMau'] . ':' . $v['MaKT'];
     }
     sort($realCombos);
-    check('combo_sp001_dung_2', $realCombos === ['M01:S39', 'M02:S40']);
+    check('combo_sp001_dung_2', $realCombos === ['M02:S40', 'M04:S39']);
 
     // Mọi tổ hợp "thật" phải tra ra đúng biến thể; tổ hợp ảo phải false.
     foreach ($realCombos as $combo) {
@@ -262,7 +262,7 @@ try {
             'KICHTHUOC' => (int)$pdo->query('SELECT COUNT(*) FROM KICHTHUOC')->fetchColumn(),
         ];
         $expected = [
-            'SANPHAM' => 5, 'BIENTHE' => 7, 'HINHANH' => 7,
+            'SANPHAM' => 5, 'BIENTHE' => 7, 'HINHANH' => 6,
             'DANHMUC' => 5, 'MAUSAC' => 4, 'KICHTHUOC' => 5,
         ];
         $cleanOk = $left === $expected;

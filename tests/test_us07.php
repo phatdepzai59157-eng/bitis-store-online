@@ -180,18 +180,18 @@ try {
         'Mã khuyến mãi đã hết hạn.'));
 
     /* ============================================================
-     * 6. TÍCH HỢP VỚI GIỎ HÀNG THẬT (KH001: BT007 ×1 = 369.000)
+     * 6. TÍCH HỢP VỚI GIỎ HÀNG THẬT (KH001: BT007 ×1 = 640.000)
      * ============================================================ */
     $subtotalKh001 = getCartTotalAmount($pdo, 'KH001');
-    check('kh001_tong_369000', $subtotalKh001 === 369000);
+    check('kh001_tong_640000', $subtotalKh001 === 640000);
 
     $r = validatePromoCode($pdo, 'BITIS10', $subtotalKh001);
     check('kh001_bitis10', $r['valid'] === true
-        && $r['discount_amount'] === 36900 && $r['final_total'] === 332100);
+        && $r['discount_amount'] === 64000 && $r['final_total'] === 576000);
 
     $r = validatePromoCode($pdo, 'BITIS50K', $subtotalKh001);
     check('kh001_bitis50k', $r['valid'] === true
-        && $r['discount_amount'] === 50000 && $r['final_total'] === 319000);
+        && $r['discount_amount'] === 50000 && $r['final_total'] === 590000);
 
     // Giỏ trống (KH004) → không áp dụng được mã.
     check('kh004_khong_ap_dung', validatePromoCode($pdo, 'BITIS10', getCartTotalAmount($pdo, 'KH004'))['valid'] === false);

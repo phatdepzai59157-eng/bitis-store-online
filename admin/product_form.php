@@ -516,7 +516,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
                     <div class="border rounded p-2 h-100 bg-white">
                         <?php if ($fileExists): ?>
                             <img src="<?= e(BASE_URL . '/' . $img['DuongDanAnh']) ?>" alt="Ảnh sản phẩm"
-                                 class="rounded w-100 mb-2" style="height: 130px; object-fit: cover;">
+                                 class="rounded w-100 mb-2 product-form-img">
                         <?php else: ?>
                             <div class="rounded bg-light text-muted d-flex align-items-center justify-content-center mb-2"
                                  style="height: 130px;">

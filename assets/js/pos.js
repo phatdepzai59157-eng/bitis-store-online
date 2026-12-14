@@ -5,6 +5,8 @@
  *   1. Quét / tìm mã SKU hoặc tên giày → gọi api/pos_search.php?type=sku,
  *      bấm chọn để thêm vào bảng giỏ hàng POS (tăng / giảm số lượng,
  *      không vượt SoLuongTon, nút xóa dòng).
+ *      Kèm lưới SKU chọn nhanh render sẵn trong admin/pos.php – bấm 1 ô
+ *      sản phẩm ngay bên cạnh ô tìm kiếm là thêm vào giỏ (Chặng 3).
  *   2. Nhập SĐT khách → gọi api/pos_search.php?type=customer để hiện tên
  *      khách hàng (hoặc bấm "Tạo nhanh" → modal POST tạo KHACHHANG mới);
  *      bỏ trống = "Khách vãng lai".
@@ -31,6 +33,8 @@
     var el = {
         skuSearch:      document.getElementById('pos-sku-search'),
         skuResults:     document.getElementById('pos-sku-results'),
+        quickGrid:      document.getElementById('pos-quick-grid'),
+        quickData:      document.getElementById('pos-quick-data'),
         cartBody:       document.getElementById('pos-cart-body'),
         cartEmpty:      document.getElementById('pos-cart-empty'),
         cartTable:      document.getElementById('pos-cart-table'),
@@ -69,6 +73,16 @@
     // {ma_code, loai_giam: 'PhanTram'|'SoTien', gia_tri_giam}
     var appliedPromo = null;
     var discountAmount = 0;
+
+    // Cache kết quả dropdown (bấm chọn đọc theo chỉ số data-idx).
+    // KHÔNG nhúng JSON vào attribute dạng đơn '' vì tên sản phẩm có dấu
+    // nháy đơn "Biti's" sẽ làm vỡ attribute → JSON.parse lỗi → bấm không thêm được.
+    var skuCache       = [];
+    var customerCache  = [];
+
+    // Lưới SKU chọn nhanh (server render trong admin/pos.php – Chặng 3):
+    // JSON đọc từ textContent của #pos-quick-data, bấm ô → data-idx → addToCart.
+    var quickCache     = [];
 
     /* ============================================================
      * 2. TIỆN ÍCH
@@ -139,14 +153,16 @@
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (!data.success || !Array.isArray(data.items) || data.items.length === 0) {
+                    skuCache = [];
                     el.skuResults.innerHTML =
                         '<div class="pos-search-item text-muted">Không tìm thấy sản phẩm.</div>';
                     el.skuResults.style.display = 'block';
                     return;
                 }
+                skuCache = data.items;
                 var html = '';
-                data.items.forEach(function (item) {
-                    html += '<div class="pos-search-item" data-item=\'' + JSON.stringify(item) + '\'>'
+                data.items.forEach(function (item, idx) {
+                    html += '<div class="pos-search-item" data-idx="' + idx + '">'
                         + '<div class="pos-search-item-name">' + escapeHtml(item.TenSP) + '</div>'
                         + '<div class="pos-search-item-meta">'
                         + '<span class="pos-search-item-sku">' + escapeHtml(item.MaSKU) + '</span>'
@@ -305,14 +321,16 @@
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (!data.success || !Array.isArray(data.items) || data.items.length === 0) {
+                    customerCache = [];
                     el.customerResults.innerHTML =
                         '<div class="pos-search-item text-muted">Không tìm thấy khách hàng. Bấm "Tạo nhanh" nếu là khách mới.</div>';
                     el.customerResults.style.display = 'block';
                     return;
                 }
+                customerCache = data.items;
                 var html = '';
-                data.items.forEach(function (item) {
-                    html += '<div class="pos-search-item" data-customer=\'' + JSON.stringify(item) + '\'>'
+                data.items.forEach(function (item, idx) {
+                    html += '<div class="pos-search-item" data-idx="' + idx + '">'
                         + '<div class="pos-search-item-name">' + escapeHtml(item.HoTen) + '</div>'
                         + '<div class="pos-search-item-meta">'
                         + '<span>' + escapeHtml(item.SoDienThoai) + '</span>'
@@ -417,10 +435,11 @@
     el.skuSearch.addEventListener('input', doSearchSku);
 
     el.skuResults.addEventListener('click', function (e) {
-        var node = e.target.closest('[data-item]');
+        var node = e.target.closest('[data-idx]');
         if (!node) { return; }
-        var item;
-        try { item = JSON.parse(node.getAttribute('data-item')); } catch (err) { return; }
+        var idx  = parseInt(node.getAttribute('data-idx'), 10);
+        var item = skuCache[idx];
+        if (!item) { return; }
 
         addToCart({
             ma_bien_the:  item.MaBienThe,
@@ -437,15 +456,49 @@
         el.skuSearch.focus();
     });
 
+    // --- Lưới SKU chọn nhanh: bấm ô sản phẩm để thêm vào giỏ (Chặng 3) ---
+    if (el.quickGrid) {
+        el.quickGrid.addEventListener('click', function (e) {
+            var node = e.target.closest('[data-idx]');
+            if (!node) { return; }
+            var idx  = parseInt(node.getAttribute('data-idx'), 10);
+            var item = quickCache[idx];
+            if (!item) { return; }
+
+            addToCart({
+                ma_bien_the:  item.MaBienThe,
+                ma_sku:       item.MaSKU,
+                ten_sp:       item.TenSP,
+                ten_mau:      item.TenMau,
+                ten_kt:       item.TenKT,
+                gia_ban:      item.GiaBan,
+                so_luong_ton: item.SoLuongTon
+            });
+            el.skuSearch.value = '';
+            el.skuResults.innerHTML = '';
+            el.skuResults.style.display = 'none';
+        });
+    }
+
     // --- Tìm khách ---
     el.customerPhone.addEventListener('input', doSearchCustomer);
 
     el.customerResults.addEventListener('click', function (e) {
-        var node = e.target.closest('[data-customer]');
+        var node = e.target.closest('[data-idx]');
         if (!node) { return; }
-        var c;
-        try { c = JSON.parse(node.getAttribute('data-customer')); } catch (err) { return; }
-        selectCustomer(c);
+        var idx = parseInt(node.getAttribute('data-idx'), 10);
+        var raw = customerCache[idx];
+        if (!raw) { return; }
+
+        // API trả key PascalCase (MaKH/HoTen/SoDienThoai/DiaChi) còn
+        // selectCustomer đọc key snake_case → chuẩn hoá tại đây để
+        // không hiển thị "undefined".
+        selectCustomer({
+            ma_kh:         raw.MaKH,
+            ho_ten:        raw.HoTen,
+            so_dien_thoai: raw.SoDienThoai,
+            dia_chi:       raw.DiaChi || ''
+        });
         el.customerResults.innerHTML = '';
         el.customerResults.style.display = 'none';
     });
@@ -548,6 +601,18 @@
     /* ============================================================
      * 8. KHỞI TẠO
      * ============================================================ */
+    // Đọc dữ liệu lưới SKU chọn nhanh (JSON trong thẻ ẩn #pos-quick-data).
+    if (el.quickData) {
+        try {
+            var parsedQuick = JSON.parse(el.quickData.textContent || '[]');
+            if (Array.isArray(parsedQuick)) {
+                quickCache = parsedQuick;
+            }
+        } catch (err) {
+            quickCache = [];   // Dữ liệu hỏng → lưới bấm không thêm, phần còn lại vẫn chạy.
+        }
+    }
+
     // Tự chọn khách vừa tạo nhanh (server redirect về kèm data-new-customer).
     if (newCustomerRaw) {
         try {

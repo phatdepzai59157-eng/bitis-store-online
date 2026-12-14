@@ -46,32 +46,32 @@ try {
     /* ============================================================
      * 1. ĐỌC GIỎ HÀNG MẪU (chỉ đọc – không đụng dữ liệu mẫu)
      * ============================================================ */
-    // KH001 có đúng 1 dòng: BT007 (SP002 Sandal Nữ Trắng 38, tồn 15, giá 369.000).
+    // KH001 có đúng 1 dòng: BT007 (SP002 Sandal Nữ Glowy Đen 38, tồn 15, giá 640.000).
     $cart = getCartByCustomer($pdo, 'KH001');
     check('kh001_co_1_dong', count($cart) === 1);
     $row = $cart[0] ?? [];
     check('kh001_dong_dau', ($row['MaBienThe'] ?? '') === 'BT007'
         && (int)($row['SoLuong'] ?? 0) === 1
         && ($row['MaSP'] ?? '') === 'SP002');
-    check('kh001_ten_sp', ($row['TenSP'] ?? '') === "Giày Sandal Nữ Biti's Quai Ngang");
-    check('kh001_mau_size_sku', ($row['TenMau'] ?? '') === 'Trắng'
+    check('kh001_ten_sp', ($row['TenSP'] ?? '') === 'Giày Sandal Nữ Biti\'s Glowy BPW008988');
+    check('kh001_mau_size_sku', ($row['TenMau'] ?? '') === 'Đen'
         && ($row['TenKT'] ?? '') === '38'
-        && ($row['MaSKU'] ?? '') === 'BEW006600TRG38');
-    check('kh001_gia_va_thanh_tien', (int)($row['GiaBan'] ?? 0) === 369000
-        && (int)($row['ThanhTien'] ?? 0) === 369000
+        && ($row['MaSKU'] ?? '') === 'BPW008988DEF38');
+    check('kh001_gia_va_thanh_tien', (int)($row['GiaBan'] ?? 0) === 640000
+        && (int)($row['ThanhTien'] ?? 0) === 640000
         && (int)($row['SoLuongTon'] ?? 0) === 15);
     check('kh001_trang_thai_sp', ($row['TrangThaiSP'] ?? '') === 'Đang bán');
     check('kh001_danh_muc', ($row['TenDM'] ?? '') === 'Giày Sandal');
-    // Ôn định: ưu tiên ảnh ĐÚNG MÀU của biến thể (M02 → sandal_nu_trang.jpg).
-    check('kh001_anh_theo_mau', ($row['DuongDanAnh'] ?? '') === 'assets/images/products/sandal_nu_trang.jpg');
+    // Ổn định: ưu tiên ảnh ĐÚNG MÀU của biến thể (M01 → bpw008988_den.jpg).
+    check('kh001_anh_theo_mau', ($row['DuongDanAnh'] ?? '') === 'assets/images/products/bpw008988_den.webp');
     check('kh001_tong_so_luong', getCartTotalItems($pdo, 'KH001') === 1);
-    check('kh001_tong_tien', getCartTotalAmount($pdo, 'KH001') === 369000);
+    check('kh001_tong_tien', getCartTotalAmount($pdo, 'KH001') === 640000);
 
-    // KH002: BT005 ×1 (899.000), KH003: BT001 ×2 (350.000).
-    check('kh002_1_sp_899k', getCartTotalItems($pdo, 'KH002') === 1
-        && getCartTotalAmount($pdo, 'KH002') === 899000);
-    check('kh003_2_sp_350k', getCartTotalItems($pdo, 'KH003') === 2
-        && getCartTotalAmount($pdo, 'KH003') === 350000);
+    // KH002: BT005 ×1 (765.000), KH003: BT001 ×2 (475.000 × 2).
+    check('kh002_1_sp_765k', getCartTotalItems($pdo, 'KH002') === 1
+        && getCartTotalAmount($pdo, 'KH002') === 765000);
+    check('kh003_2_sp_950k', getCartTotalItems($pdo, 'KH003') === 2
+        && getCartTotalAmount($pdo, 'KH003') === 950000);
     check('kh004_gio_rong', getCartByCustomer($pdo, 'KH004') === []
         && getCartTotalItems($pdo, 'KH004') === 0
         && getCartTotalAmount($pdo, 'KH004') === 0);
@@ -102,7 +102,7 @@ try {
     $r = addToCart($pdo, $maKHTest, 'BT007', 3);
     check('add_dau_tien_ok', $r['error'] === '' && $r['so_luong'] === 3);
     check('add_tong_so_luong_3', getCartTotalItems($pdo, $maKHTest) === 3);
-    check('add_tong_tien_1107000', getCartTotalAmount($pdo, $maKHTest) === 3 * 369000);
+    check('add_tong_tien_1920000', getCartTotalAmount($pdo, $maKHTest) === 3 * 640000);
     check('add_1_dong_gio', count(getCartByCustomer($pdo, $maKHTest)) === 1);
 
     // Cộng dồn vào dòng đã có.
@@ -146,7 +146,7 @@ try {
     check('add_bien_the_2_ok', $r['error'] === '' && $r['so_luong'] === 1);
     check('gio_2_dong', count(getCartByCustomer($pdo, $maKHTest)) === 2);
     check('tong_so_luong_16', getCartTotalItems($pdo, $maKHTest) === 16);
-    check('tong_tien_1637000', getCartTotalAmount($pdo, $maKHTest) === 15 * 369000 + 899000);
+    check('tong_tien_10365000', getCartTotalAmount($pdo, $maKHTest) === 15 * 640000 + 765000);
 
     /* ============================================================
      * 4. updateCartItem
@@ -172,7 +172,7 @@ try {
     check('remove_ok', $r['error'] === '');
     check('remove_con_lai_1_dong', count(getCartByCustomer($pdo, $maKHTest)) === 1
         && getCartTotalItems($pdo, $maKHTest) === 12
-        && getCartTotalAmount($pdo, $maKHTest) === 12 * 369000);
+        && getCartTotalAmount($pdo, $maKHTest) === 12 * 640000);
     check('remove_lan_2_loi', removeCartItem($pdo, $maKHTest, 'BT005')['error']
         === 'Sản phẩm không có trong giỏ hàng.');
     check('remove_bien_the_ao', removeCartItem($pdo, $maKHTest, 'BT999')['error']
@@ -269,7 +269,7 @@ try {
             && $left['KHACHHANG'] === 4
             && $left['SANPHAM'] === 5
             && $left['BIENTHE'] === 7
-            && $left['HINHANH'] === 7
+            && $left['HINHANH'] === 6
             && $left['DANHMUC'] === 5
             && $left['MAUSAC'] === 4
             && $left['KICHTHUOC'] === 5

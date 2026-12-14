@@ -6,10 +6,13 @@
  * Phân quyền: chỉ CV01 (Quản lý) – khớp sidebar "Tổng quan hệ thống".
  *
  * Bộ lọc ngày (?from=&to=, mặc định 2026-10-01 → hôm nay để hiện đủ dữ liệu mẫu):
- * - 4 thẻ KPI: Doanh thu thực (tách Tại quầy / Trực tuyến / Hoàn trả),
+ * - 5 thẻ KPI: Doanh thu thực (tách Tại quầy / Trực tuyến / Hoàn trả),
+ *   Lợi nhuận gộp ước tính (Doanh thu thực − Giá vốn hàng bán),
  *   Đơn Chờ xác nhận, Tổng tiền nhập kho, Số SKU cảnh báo tồn kho.
- * - Bảng Top 5 sản phẩm bán chạy + bảng Cảnh báo tồn kho
- *   (SoLuongTon <= LOW_STOCK_THRESHOLD).
+ * - Biểu đồ Chart.js: cột + tròn so sánh doanh thu Tại quầy vs. Trực tuyến.
+ * - Bảng Top 5 sản phẩm bán chạy, bảng Cảnh báo tồn kho
+ *   (SoLuongTon <= LOW_STOCK_THRESHOLD) và bảng Biến động Nhập – Xuất – Tồn
+ *   theo từng biến thể SKU.
  * - US26: ?export=csv xuất CSV (UTF-8 BOM) – xử lý TRƯỚC khi xuất HTML.
  * - Nút "Xem cửa hàng (Storefront)" mở client/index.php ở tab mới.
  */
@@ -47,6 +50,10 @@ if ($to < $from) {
 $summary = getRevenueSummary($pdo, $from, $to);
 $topList = getTopSellingProducts($pdo, $from, $to, 5);
 $lowList = getLowStockVariants($pdo);
+
+// Chặng 3: lợi nhuận gộp ước tính + biến động Nhập – Xuất – Tồn theo SKU.
+$profit   = getGrossProfitSummary($pdo, $from, $to);
+$movements = getStockMovementBySku($pdo, $from, $to);
 
 /* ============================================================
  * XUẤT CSV (US26) – chạy TRƯỚC mọi đầu ra HTML
@@ -152,9 +159,9 @@ require_once __DIR__ . '/../includes/header_admin.php';
     </div>
 </div>
 
-<!-- ================= 4 THẺ KPI ================= -->
+<!-- ================= 5 THẺ KPI ================= -->
 <div class="row g-3 mb-4">
-    <div class="col-md-3">
+    <div class="col-md-4 col-xl">
         <div class="card border h-100">
             <div class="card-body">
                 <div class="text-muted small">Doanh thu thực (sau hoàn trả)</div>
@@ -169,7 +176,22 @@ require_once __DIR__ . '/../includes/header_admin.php';
             </div>
         </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-md-4 col-xl">
+        <div class="card border h-100">
+            <div class="card-body">
+                <div class="text-muted small">Lợi nhuận gộp ước tính</div>
+                <div class="fs-4 fw-bold <?= $profit['loi_nhuan_gop'] >= 0 ? 'text-success' : 'text-danger' ?>">
+                    <?= e(formatVND($profit['loi_nhuan_gop'])) ?>
+                </div>
+                <div class="small mt-2 text-muted">
+                    Doanh thu thực − Giá vốn hàng bán<br>
+                    Giá vốn: <?= e(formatVND($profit['gia_von_hang_ban'])) ?>
+                    (<?= (int)$profit['so_duong_ban'] ?> đôi bán trong kỳ)
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-xl">
         <div class="card border h-100">
             <div class="card-body">
                 <div class="text-muted small">Đơn Chờ xác nhận</div>
@@ -180,7 +202,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
             </div>
         </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-md-4 col-xl">
         <div class="card border h-100">
             <div class="card-body">
                 <div class="text-muted small">Tổng tiền nhập kho</div>
@@ -191,7 +213,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
             </div>
         </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-md-4 col-xl">
         <div class="card border h-100">
             <div class="card-body">
                 <div class="text-muted small">SKU cảnh báo tồn kho</div>
@@ -200,6 +222,37 @@ require_once __DIR__ . '/../includes/header_admin.php';
                 </div>
                 <div class="small mt-2 text-muted">
                     Biến thể còn &le; <?= (int)LOW_STOCK_THRESHOLD ?> đôi trong kho.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= BIỂU ĐỒ DOANH THU THEO KÊNH (Chart.js) ================= -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="card border h-100">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-pie-chart me-1"></i>Tỷ trọng doanh thu theo kênh
+            </div>
+            <div class="card-body">
+                <div class="dash-chart">
+                    <canvas id="chartRevenuePie" role="img"
+                            aria-label="Biểu đồ tròn tỷ trọng doanh thu tại quầy và trực tuyến"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card border h-100">
+            <div class="card-header bg-white fw-semibold">
+                <i class="bi bi-bar-chart me-1"></i>So sánh doanh thu: Tại quầy vs. Trực tuyến
+                <small class="text-muted fw-normal">– <?= e(date('d/m/Y', strtotime($from))) ?> đến <?= e(date('d/m/Y', strtotime($to))) ?></small>
+            </div>
+            <div class="card-body">
+                <div class="dash-chart">
+                    <canvas id="chartRevenueBar" role="img"
+                            aria-label="Biểu đồ cột so sánh doanh thu tại quầy và trực tuyến"></canvas>
                 </div>
             </div>
         </div>
@@ -307,5 +360,148 @@ require_once __DIR__ . '/../includes/header_admin.php';
         </div>
     </div>
 </div>
+
+<!-- ================= BIẾN ĐỘNG NHẬP – XUẤT – TỒN THEO SKU ================= -->
+<div class="card border mb-4">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold">
+            <i class="bi bi-arrow-left-right me-1"></i>Biến động Nhập – Xuất – Tồn theo SKU
+        </span>
+        <small class="text-muted">
+            <?= e(date('d/m/Y', strtotime($from))) ?> – <?= e(date('d/m/Y', strtotime($to))) ?>
+        </small>
+    </div>
+    <div class="admin-table table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Mã SKU</th>
+                    <th>Sản phẩm</th>
+                    <th class="text-center">Nhập (đôi)</th>
+                    <th class="text-center">Xuất (đôi)</th>
+                    <th class="text-center">Tồn hiện tại (đôi)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if ($movements === []): ?>
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">
+                            Chưa có biến thể sản phẩm nào.
+                        </td>
+                    </tr>
+                <?php endif; ?>
+                <?php foreach ($movements as $m): ?>
+                    <?php
+                    $tonM    = (int)$m['SoLuongTon'];
+                    $tonClass = $tonM === 0
+                        ? 'text-bg-danger'
+                        : ($tonM <= (int)LOW_STOCK_THRESHOLD ? 'text-bg-warning' : 'text-bg-success');
+                    ?>
+                    <tr>
+                        <td><code class="fw-semibold"><?= e($m['MaSKU']) ?></code></td>
+                        <td>
+                            <?= e($m['TenSP']) ?><br>
+                            <small class="text-muted"><?= e($m['TenMau']) ?> / <?= e($m['TenKT']) ?></small>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge text-bg-info"><?= (int)$m['SoLuongNhap'] ?></span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge text-bg-warning"><?= (int)$m['SoLuongXuat'] ?></span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge <?= e($tonClass) ?>"><?= $tonM ?></span>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer bg-white small text-muted">
+        <strong>Nhập</strong> = phiếu "Đã nhập kho" trong kỳ ·
+        <strong>Xuất</strong> = hóa đơn "Hoàn thành" trong kỳ ·
+        <strong>Tồn</strong> = số đôi thực tế hiện tại trong kho.
+    </div>
+</div>
+
+<!-- ================= BIỂU ĐỒ CHART.JS (CDN) ================= -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    (function () {
+        'use strict';
+        if (typeof Chart === 'undefined') {
+            return; // Không tải được CDN → bỏ qua biểu đồ, phần còn lại vẫn chạy.
+        }
+
+        var taiQuay   = <?= json_encode((float)$summary['doanh_thu_tai_quay']) ?>;
+        var trucTuyen = <?= json_encode((float)$summary['doanh_thu_truc_tuyen']) ?>;
+        var labels    = ['Tại quầy', 'Trực tuyến'];
+        var colors    = ['#0052B4', '#198754'];
+
+        function tooltipLabel(context) {
+            return context.label + ': '
+                + Number(context.raw).toLocaleString('vi-VN') + ' ₫';
+        }
+
+        var pieCanvas = document.getElementById('chartRevenuePie');
+        if (pieCanvas) {
+            new Chart(pieCanvas, {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: [taiQuay, trucTuyen],
+                        backgroundColor: colors,
+                        borderColor: '#FFFFFF',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: { callbacks: { label: tooltipLabel } }
+                    }
+                }
+            });
+        }
+
+        var barCanvas = document.getElementById('chartRevenueBar');
+        if (barCanvas) {
+            new Chart(barCanvas, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Doanh thu (₫)',
+                        data: [taiQuay, trucTuyen],
+                        backgroundColor: colors,
+                        borderRadius: 6,
+                        maxBarThickness: 96
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: tooltipLabel } }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function (value) {
+                                    return Number(value).toLocaleString('vi-VN');
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    })();
+</script>
 
 <?php require_once __DIR__ . '/../includes/footer_admin.php'; ?>

@@ -279,13 +279,32 @@ a {
 .product-card .product-img {
     width: 100%;
     aspect-ratio: 4 / 3;
-    object-fit: cover;
-    background-color: #F4F7FB;
+    object-fit: contain;
+    background-color: #ffffff;
     display: block;
 }
 
 .product-card .card-body {
     padding: 16px;
+}
+
+/* ---------- 5b. Ảnh chi tiết sản phẩm (product_detail.php) ----------
+ * Ảnh giày nằm gọn trong khung, không bị cắt xén (object-fit: contain),
+ * nền trắng để ảnh product có nền trong suốt không bị tối màu. */
+img#anh_chinh {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    background-color: #ffffff;
+    display: block;
+}
+
+.js-thumb img {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+    background-color: #ffffff;
+    display: block;
 }
 
 .product-name {
@@ -572,4 +591,181 @@ a {
     .order-step-label {
         font-size: 0.68rem;
     }
+}
+
+/* ============================================================
+ * 11. CHẶNG 2 – Trang chủ: Sidebar bộ lọc + lưới sản phẩm
+ * ============================================================ */
+.store-sidebar {
+    background: var(--bs-card-bg);
+    border: 1px solid var(--bs-border);
+    border-radius: 12px;
+    padding: 1rem 1.1rem;
+    position: sticky;
+    top: 84px;              /* dưới navbar dính (navbar ~76px) */
+    z-index: 5;
+}
+
+.filter-group + .filter-group {
+    border-top: 1px solid var(--bs-border);
+    margin-top: 0.9rem;
+    padding-top: 0.9rem;
+}
+
+.filter-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--bs-text);
+    margin-bottom: 0.6rem;
+}
+
+.filter-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 260px;          /* cuộn khi danh mục/màu quá dài */
+    overflow-y: auto;
+}
+
+.filter-list li + li {
+    margin-top: 0.15rem;
+}
+
+.filter-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 8px;
+    color: var(--bs-text-muted);
+    font-size: 0.92rem;
+    text-decoration: none;
+}
+
+.filter-link:hover {
+    background: rgba(0, 82, 180, 0.06);
+    color: var(--bs-primary);
+}
+
+.filter-link.is-active {
+    background: var(--bs-primary);
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.filter-link .filter-count {
+    font-size: 0.75rem;
+    opacity: 0.7;
+}
+
+/* Thanh giá (range) */
+.filter-price-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.filter-price-row .form-control {
+    font-size: 0.88rem;
+}
+
+/* Lưới sản phẩm phong cách Biti's: 3 cột (lg) → 4 cột (xl) */
+.store-grid {
+    row-gap: 1.25rem;
+}
+
+/* Chấm tròn màu sắc trên thẻ sản phẩm */
+.card-color-dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    min-height: 18px;
+}
+
+.color-dot {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    display: inline-block;
+}
+
+.color-dot-more {
+    font-size: 0.72rem;
+    color: var(--bs-text-muted);
+    font-weight: 600;
+}
+
+/* ============================================================
+ * 12. CHẶNG 2 – Chi tiết sản phẩm
+ * ============================================================ */
+/* Badge số đôi còn hàng tại CHTT Huế 2 */
+.stock-store-badge {
+    background: rgba(25, 135, 84, 0.12);
+    color: #146C43;
+    border: 1px solid rgba(25, 135, 84, 0.35);
+    border-radius: 50rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.4rem 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.stock-store-badge.is-out {
+    background: rgba(220, 53, 69, 0.12);
+    color: #B02A37;
+    border-color: rgba(220, 53, 69, 0.35);
+}
+
+/* Nút kích cỡ: vuông vức kiểu bảng size + gạch chéo khi hết hàng */
+.btn-size-option {
+    min-width: 54px;
+    border: 1px solid #CBD5E1;
+    background-color: #FFFFFF;
+    color: var(--bs-text);
+    border-radius: 8px;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin: 0 0.35rem 0.35rem 0;
+    transition: all 0.15s ease;
+}
+
+.btn-size-option:hover:not(:disabled) {
+    border-color: var(--bs-primary);
+    color: var(--bs-primary);
+    transform: translateY(-1px);
+}
+
+.btn-size-option.active {
+    background-color: var(--bs-primary);
+    border-color: var(--bs-primary);
+    color: #FFFFFF;
+}
+
+.btn-size-option:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    text-decoration: line-through;
+    background-color: #F1F5F9;
+    color: var(--bs-text-muted);
+}
+
+/* Chú thích size hết hàng */
+.size-out-note {
+    font-size: 0.8rem;
+    color: var(--bs-text-muted);
+}
+
+/* Bảng quy đổi size (modal) */
+.size-guide-table th,
+.size-guide-table td {
+    text-align: center;
+    vertical-align: middle;
 }

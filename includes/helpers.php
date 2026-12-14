@@ -162,8 +162,13 @@ function validateAmount($value, string $label): string
 /**
  * Lấy URL hiển thị cho ảnh sản phẩm (dùng ở Storefront US04 và khu admin).
  *
+ * Chỉ nhận đường dẫn tương đối bắt đầu bằng "assets/images/" và có đuôi file
+ * ảnh hợp lệ: .jpg, .jpeg, .png, .webp (không phân biệt hoa thường – giúp
+ * nhận diện đúng ảnh thật định dạng .webp vừa thêm vào dự án).
+ *
  * Trả về chuỗi rỗng "" khi:
  *   - không có đường dẫn;
+ *   - đuôi file không phải định dạng ảnh cho phép;
  *   - đường dẫn không nằm trong thư mục assets/images/ của dự án
  *     (chặn trỏ ra ngoài và chặn "../" – chống lộ file ngoài webroot);
  *   - file ảnh không tồn tại trên đĩa → trang gọi sẽ hiển thị ô placeholder,
@@ -183,10 +188,53 @@ function getProductImageUrl(?string $duongDan): string
         return '';
     }
 
+    // Chỉ nhận đuôi ảnh hợp lệ (jpg / jpeg / png / webp).
+    $ext = strtolower((string)pathinfo($duongDan, PATHINFO_EXTENSION));
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+        return '';
+    }
+
     $fullPath = dirname(__DIR__) . '/' . $duongDan;
     if (!is_file($fullPath)) {
         return '';
     }
 
     return BASE_URL . '/' . $duongDan;
+}
+
+/**
+ * Mã màu CSS (HEX) cho 1 tên màu tiếng Việt – dùng cho chấm tròn màu sắc
+ * trên lưới sản phẩm (client/index.php) và bộ sưu tập ảnh theo màu
+ * (client/product_detail.php) – Chặng 2.
+ *
+ * Bảng MAUSAC chỉ có MaMau / TenMau (không có cột mã màu) nên tra theo tên.
+ * Không khớp tên nào → xám trung tính (#9CA3AF).
+ *
+ * @param string $tenMau Tên màu trong MAUSAC.TenMau, vd "Xanh Lá Cây".
+ * @return string Chuỗi HEX hợp lệ cho CSS, vd "#16A34A".
+ */
+function colorHexByName(string $tenMau): string
+{
+    $map = [
+        'đen'         => '#1F2937',
+        'trắng'       => '#FFFFFF',
+        'xanh lá cây' => '#16A34A',
+        'xanh lá'     => '#16A34A',
+        'xanh dương'  => '#2563EB',
+        'xanh duong'  => '#2563EB',
+        'xanh'        => '#2563EB',
+        'nâu đậm'     => '#6B3F1D',
+        'nâu'         => '#6B3F1D',
+        'đỏ'          => '#DC2626',
+        'hồng'        => '#DB2777',
+        'vàng'        => '#EAB308',
+        'be'          => '#D9C7A3',
+        'xám'         => '#6B7280',
+        'cam'         => '#EA580C',
+        'tím'         => '#7C3AED',
+    ];
+
+    $key = mb_strtolower(trim($tenMau));
+
+    return $map[$key] ?? '#9CA3AF';
 }

@@ -160,11 +160,11 @@ try {
      * ============================================================ */
     $rows = searchCustomersWithStats($pdo, 'Dương');
     check('kh_tim_ten', count($rows) >= 1 && $rows[0]['MaKH'] === 'KH001'
-        && (int)$rows[0]['SoDon'] === 1 && (float)$rows[0]['TongChiTieu'] === 334000.0);
+        && (int)$rows[0]['SoDon'] === 1 && (float)$rows[0]['TongChiTieu'] === 360000.0);
 
     $rows = searchCustomersWithStats($pdo, '0987654321');
     check('kh_tim_sdt', count($rows) === 1 && $rows[0]['MaKH'] === 'KH002'
-        && (int)$rows[0]['SoDon'] === 1 && (float)$rows[0]['TongChiTieu'] === 809100.0);
+        && (int)$rows[0]['SoDon'] === 1 && (float)$rows[0]['TongChiTieu'] === 688500.0);
 
     check('kh_khong_thay', searchCustomersWithStats($pdo, 'khongcosotaynay') === []);
 
@@ -183,14 +183,14 @@ try {
     check('rep_khong_loi_sql', is_array($s)
         && array_keys($s) === ['doanh_thu_tai_quay', 'doanh_thu_truc_tuyen', 'hoan_tra_trong_ky',
                                'doanh_thu_thuc', 'so_don_cho_xac_nhan', 'tong_tien_nhap']);
-    // Dữ liệu mẫu: HD001+HD002+HD003 = 1.023.000 tại quầy; DH001 = 809.100 trực tuyến;
-    // PDT001+002+003 = 1.512.100 hoàn trả; DH002 = 1 chờ xác nhận; PN001–004 = 48.950.000.
-    check('rep_tai_quay', (float)$s['doanh_thu_tai_quay'] === 1023000.0);
-    check('rep_truc_tuyen', (float)$s['doanh_thu_truc_tuyen'] === 809100.0);
-    check('rep_hoan_tra', (float)$s['hoan_tra_trong_ky'] === 1512100.0);
-    check('rep_doanh_thu_thuc', (float)$s['doanh_thu_thuc'] === 320000.0);
+    // Dữ liệu mẫu: HD001+HD002+HD003 = 1.650.000 tại quầy; DH001 = 688.500 trực tuyến;
+    // PDT001+002+003 = 1.688.500 hoàn trả; DH002 = 1 chờ xác nhận; PN001–004 = 64.400.000.
+    check('rep_tai_quay', (float)$s['doanh_thu_tai_quay'] === 1650000.0);
+    check('rep_truc_tuyen', (float)$s['doanh_thu_truc_tuyen'] === 688500.0);
+    check('rep_hoan_tra', (float)$s['hoan_tra_trong_ky'] === 1688500.0);
+    check('rep_doanh_thu_thuc', (float)$s['doanh_thu_thuc'] === 650000.0);
     check('rep_cho_xac_nhan', (int)$s['so_don_cho_xac_nhan'] === 1);
-    check('rep_tien_nhap', (float)$s['tong_tien_nhap'] === 48950000.0);
+    check('rep_tien_nhap', (float)$s['tong_tien_nhap'] === 64400000.0);
 
     $top = getTopSellingProducts($pdo, $from, $to, 5);
     check('top_khong_loi_sql', is_array($top) && count($top) >= 1 && count($top) <= 5);

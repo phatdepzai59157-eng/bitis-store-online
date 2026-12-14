@@ -78,6 +78,7 @@ if (!function_exists('stockBadge')) {
 
 /**
  * Đường dẫn URL tới ảnh trong thư mục assets/images/ (chỉ nhận ảnh nội bộ).
+ * Chỉ nhận đuôi ảnh hợp lệ (.jpg / .jpeg / .png / .webp).
  * Trả về chuỗi rỗng nếu đường dẫn trỏ ra ngoài thư mục ảnh.
  */
 if (!function_exists('productImageUrl')) {
@@ -86,7 +87,12 @@ if (!function_exists('productImageUrl')) {
         if ($duongDan === null || $duongDan === '') {
             return '';
         }
-        if (strpos($duongDan, 'assets/images/') !== 0) {
+        if (strpos($duongDan, 'assets/images/') !== 0 || strpos($duongDan, '..') !== false) {
+            return '';
+        }
+
+        $ext = strtolower((string)pathinfo($duongDan, PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
             return '';
         }
 
@@ -213,7 +219,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
                         <td>
                             <?php if ($anhUrl !== ''): ?>
                                 <img src="<?= e($anhUrl) ?>" alt="<?= e($p['TenSP']) ?>"
-                                     class="rounded border" style="width: 56px; height: 56px; object-fit: cover;">
+                                     class="rounded border product-thumb">
                             <?php else: ?>
                                 <span class="d-inline-flex align-items-center justify-content-center rounded border bg-light text-muted"
                                       style="width: 56px; height: 56px;">

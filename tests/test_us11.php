@@ -56,8 +56,8 @@ try {
     $colors = getColors($pdo);
     check('mau_danh_sach_4', count($colors) === 4);
     $soBienThe = array_column($colors, 'SoLuongBienThe', 'MaMau');
-    check('m01_so_bien_the_4', ($soBienThe['M01'] ?? -1) === 4);
-    check('m04_so_bien_the_0', ($soBienThe['M04'] ?? -1) === 0);
+    check('m01_so_bien_the_3', ($soBienThe['M01'] ?? -1) === 3);   // BT002, BT003, BT007
+    check('m04_so_bien_the_2', ($soBienThe['M04'] ?? -1) === 2);   // BT001, BT006
     check('mau_m01_ten', (getColorById($pdo, 'M01')['TenMau'] ?? '') === 'Đen');
     check('mau_khong_ton_tai', getColorById($pdo, 'M99') === null);
 

@@ -409,12 +409,12 @@ INSERT INTO `BIENTHE_SANPHAM` (`MaBienThe`, `MaSP`, `MaMau`, `MaKT`, `MaSKU`, `S
 
 -- 10. HINHANH_SANPHAM (Trỏ đúng 6 file ảnh thật)
 INSERT INTO `HINHANH_SANPHAM` (`MaHinhAnh`, `MaSP`, `MaMau`, `DuongDanAnh`, `LaAnhDaiDien`) VALUES
-('HA001', 'SP001', 'M02', 'assets/images/products/hsm008602_trang.jpg', 1),
-('HA002', 'SP001', 'M04', 'assets/images/products/hsm008602_naudam.jpg', 0),
-('HA003', 'SP002', 'M01', 'assets/images/products/bpw008988_den.jpg', 1),
-('HA004', 'SP003', 'M01', 'assets/images/products/bxw030300_den.jpg', 1),
-('HA005', 'SP004', 'M04', 'assets/images/products/bdm002777_naudam.jpg', 1),
-('HA006', 'SP005', 'M03', 'assets/images/products/beg007700_xanhlacay.jpg', 1);
+('HA001', 'SP001', 'M02', 'assets/images/products/hsm008602_trang.webp', 1),
+('HA002', 'SP001', 'M04', 'assets/images/products/hsm008602_naudam.webp', 0),
+('HA003', 'SP002', 'M01', 'assets/images/products/bpw008988_den.webp', 1),
+('HA004', 'SP003', 'M01', 'assets/images/products/bxw030300_den.webp', 1),
+('HA005', 'SP004', 'M04', 'assets/images/products/bdm002777_naudam.webp', 1),
+('HA006', 'SP005', 'M03', 'assets/images/products/beg007700_xanhlacay.webp', 1);
 -- 11. NHACUNGCAP
 INSERT INTO `NHACUNGCAP` (`MaNCC`, `TenNCC`, `SoDienThoai`, `Email`, `DiaChi`, `TrangThai`) VALUES
 ('NCC01', 'Công ty TNHH SX HTD Bình Tiên (Kho Tổng Biti''s)', '02838753443', 'khotong@bitis.com.vn', '22 Lý Chiêu Hoàng, P.10, Q.6, TP.HCM', 'Đang hợp tác'),

@@ -16,6 +16,7 @@ require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../models/user_model.php';
 require_once __DIR__ . '/../models/cart_model.php';
 require_once __DIR__ . '/../models/order_model.php';
+require_once __DIR__ . '/../models/product_model.php';   // searchVariantsQuick() – lưới chọn nhanh (Chặng 3)
 
 requireRole([ROLE_ADMIN, ROLE_CASHIER]);
 
@@ -91,6 +92,31 @@ $flashError   = $_SESSION['flash_error'] ?? '';
 $newCustomer  = $_SESSION['pos_new_customer'] ?? null;
 unset($_SESSION['flash_success'], $_SESSION['flash_error'], $_SESSION['pos_new_customer']);
 
+/* ---------- Lưới SKU chọn nhanh bên cạnh ô quét mã (Chặng 3) ----------
+ * Chỉ lấy biến thể còn hàng và sản phẩm đang "Đang bán" – đọc bằng
+ * searchVariantsQuick() có sẵn trong models/product_model.php (chỉ đọc).
+ * JSON được nhúng vào 1 thẻ ẩn (text) thay vì attribute, tránh vỡ bởi
+ * nháy kép / nháy đơn trong tên sản phẩm ("Biti's"). */
+$quickSkus = [];
+foreach (searchVariantsQuick($pdo) as $quickRow) {
+    if ((int)$quickRow['SoLuongTon'] <= 0) {
+        continue;
+    }
+    if (($quickRow['TrangThaiSP'] ?? '') !== PRODUCT_STATUS_SELLING) {
+        continue;
+    }
+    $quickSkus[] = [
+        'MaBienThe'   => (string)$quickRow['MaBienThe'],
+        'MaSKU'       => (string)$quickRow['MaSKU'],
+        'TenSP'       => (string)$quickRow['TenSP'],
+        'TenMau'      => (string)$quickRow['TenMau'],
+        'TenKT'       => (string)$quickRow['TenKT'],
+        'GiaBan'      => (int)$quickRow['GiaBan'],
+        'SoLuongTon'  => (int)$quickRow['SoLuongTon'],
+    ];
+}
+$quickSkusJson = json_encode($quickSkus, JSON_UNESCAPED_UNICODE);
+
 require __DIR__ . '/../includes/header_admin.php';
 ?>
 
@@ -133,6 +159,10 @@ require __DIR__ . '/../includes/header_admin.php';
     .pos-search-item-sku   { font-family: monospace; }
     .pos-search-item-price { color: var(--bs-primary, #0052B4); font-weight: 600; }
     .pos-search-item-stock { color: var(--bs-success, #198754); }
+
+    /* ===== Ô tìm kiếm: neo dropdown ngay dưới cột ô nhập ===== */
+    .pos-search-field { position: relative; }
+    .pos-search-field .pos-search-results { left: 0; right: 0; }
 
     /* ===== Bảng giỏ hàng POS ===== */
     .pos-cart-table td { vertical-align: middle; }
@@ -187,14 +217,58 @@ require __DIR__ . '/../includes/header_admin.php';
 
     <div class="pos-left">
 
-        <!-- Ô quét / tìm SKU -->
+        <!-- Ô quét / tìm SKU + lưới chọn nhanh (Chặng 3) -->
         <div class="pos-card pos-search-box">
-            <label class="form-label fw-bold mb-2" for="pos-sku-search">
-                <i class="bi bi-upc-scan me-1"></i>Quét mã SKU / Tìm sản phẩm
-            </label>
-            <input type="text" id="pos-sku-search" class="form-control form-control-lg"
-                   placeholder="VD: BEG005600CAM34 hoặc "sandal"..." autocomplete="off" autofocus>
-            <div id="pos-sku-results" class="pos-search-results" style="display:none"></div>
+            <div class="row g-3">
+                <!-- Cột trái: ô quét / tìm mã SKU -->
+                <div class="col-lg-4 pos-search-field">
+                    <label class="form-label fw-bold mb-2" for="pos-sku-search">
+                        <i class="bi bi-upc-scan me-1"></i>Quét mã SKU / Tìm sản phẩm
+                    </label>
+                    <input type="text" id="pos-sku-search" class="form-control form-control-lg"
+                           placeholder='VD: BEG005600CAM34 hoặc "sandal"...' autocomplete="off" autofocus>
+                    <div id="pos-sku-results" class="pos-search-results" style="display:none"></div>
+                    <div class="form-text mt-2 mb-0">
+                        Quét / nhập mã SKU để tìm, hoặc <strong>bấm 1 ô sản phẩm</strong>
+                        bên phải để thêm ngay vào giỏ.
+                    </div>
+                </div>
+
+                <!-- Cột phải: lưới sản phẩm / SKU chọn nhanh bằng click -->
+                <div class="col-lg-8">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <span class="fw-bold mb-0">
+                            <i class="bi bi-grid-3x3-gap me-1"></i>Chọn nhanh
+                        </span>
+                        <small class="text-muted"><?= count($quickSkus) ?> SKU còn hàng</small>
+                    </div>
+
+                    <?php if ($quickSkus === []): ?>
+                        <div class="text-muted small border rounded p-3 text-center">
+                            Chưa có SKU nào còn hàng để chọn nhanh.
+                        </div>
+                    <?php else: ?>
+                        <div id="pos-quick-grid" class="pos-quick-grid">
+                            <?php foreach ($quickSkus as $quickIdx => $sku): ?>
+                                <button type="button"
+                                        class="pos-quick-item"
+                                        data-idx="<?= (int)$quickIdx ?>"
+                                        title="Thêm <?= e($sku['TenSP']) ?> (<?= e($sku['MaSKU']) ?>) vào giỏ">
+                                    <span class="pos-quick-name"><?= e($sku['TenSP']) ?></span>
+                                    <span class="pos-quick-sku"><?= e($sku['MaSKU']) ?></span>
+                                    <span class="pos-quick-meta">
+                                        <span class="pos-quick-price"><?= e(formatVND($sku['GiaBan'])) ?></span>
+                                        <span class="pos-quick-stock">Còn <?= (int)$sku['SoLuongTon'] ?></span>
+                                    </span>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- JSON dữ liệu lưới chọn nhanh – đọc bằng textContent (không nhúng vào attribute). -->
+            <div id="pos-quick-data" hidden><?= e($quickSkusJson) ?></div>
         </div>
 
         <!-- Giỏ hàng POS -->

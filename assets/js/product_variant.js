@@ -48,6 +48,25 @@
         }
     });
 
+    // Các cặp Màu–Size CÓ biến thể nhưng SoLuongTon = 0 (từ data-empty).
+    var emptyCombos = {};
+    (root.getAttribute('data-empty') || '').split(',').forEach(function (item) {
+        item = item.trim();
+        if (item !== '') {
+            emptyCombos[item] = true;
+        }
+    });
+
+    /** Size tổng tồn = 0 (server đã đánh dấu data-out="1") → luôn làm mờ. */
+    function isSizeOutOfStock(btn) {
+        return btn.getAttribute('data-out') === '1';
+    }
+
+    /** Tổ hợp vừa có biến thể VỪA còn hàng (> 0). */
+    function isComboAvailable(key) {
+        return !!combos[key] && !emptyCombos[key];
+    }
+
     // Ảnh theo màu: MaMau → đường dẫn ảnh (lấy từ các thumbnail).
     var imageByColor = {};
     var coverSrc = mainImage ? (mainImage.getAttribute('data-cover-src') || '') : '';
@@ -87,15 +106,16 @@
         }
     }
 
-    /** Chỉ bật các nút Màu/Size còn tổ hợp biến thể với lựa chọn đối diện. */
+    /** Chỉ bật các nút Màu/Size còn tổ hợp biến thể còn hàng với lựa chọn đối diện. */
     function refreshOptionStates() {
         sizeButtons.forEach(function (btn) {
             var kt = btn.getAttribute('data-ma-kt');
-            btn.disabled = currentColor !== '' && !combos[currentColor + ':' + kt];
+            btn.disabled = isSizeOutOfStock(btn)
+                || (currentColor !== '' && !isComboAvailable(currentColor + ':' + kt));
         });
         colorButtons.forEach(function (btn) {
             var mau = btn.getAttribute('data-ma-mau');
-            btn.disabled = currentSize !== '' && !combos[mau + ':' + currentSize];
+            btn.disabled = currentSize !== '' && !isComboAvailable(mau + ':' + currentSize);
         });
     }
 
@@ -213,8 +233,8 @@
                 switchImageToColor(currentColor);
             }
 
-            // Size đang chọn không còn biến thể với màu mới → bỏ chọn.
-            if (currentColor !== '' && currentSize !== '' && !combos[currentColor + ':' + currentSize]) {
+            // Size đang chọn không còn biến thể còn hàng với màu mới → bỏ chọn.
+            if (currentColor !== '' && currentSize !== '' && !isComboAvailable(currentColor + ':' + currentSize)) {
                 currentSize = '';
                 inputKt.value = '';
                 markActive(sizeButtons, null);
@@ -235,8 +255,8 @@
             inputKt.value = currentSize;
             markActive(sizeButtons, currentSize === '' ? null : btn);
 
-            // Màu đang chọn không có size này → bỏ chọn màu.
-            if (currentSize !== '' && currentColor !== '' && !combos[currentColor + ':' + currentSize]) {
+            // Màu đang chọn không có size còn hàng → bỏ chọn màu.
+            if (currentSize !== '' && currentColor !== '' && !isComboAvailable(currentColor + ':' + currentSize)) {
                 currentColor = '';
                 inputMau.value = '';
                 markActive(colorButtons, null);
