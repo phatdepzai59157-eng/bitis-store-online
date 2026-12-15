@@ -284,3 +284,32 @@ function parseReceiverAddress(string $diaChiGiaoHang): array
 
     return ['ten' => '', 'sdt' => '', 'dia_chi' => $diaChiGiaoHang];
 }
+
+/**
+ * Tạo URL ảnh mã VietQR tĩnh (dịch vụ img.vietqr.io) cho luồng đặt hàng
+ * "Chuyển khoản" – Chặng 7.
+ *
+ * URL dạng:
+ *   https://img.vietqr.io/image/{BANK_ID}-{ACCOUNT_NO}-{TEMPLATE}.png
+ *       ?amount={amount}&addInfo={urlencode}&accountName={urlencode}
+ *
+ * Tài khoản nhận lấy từ hằng VIETQR_* trong config/constants.php
+ * (trang gọi bắt buộc đã require config/constants.php – như getProductImageUrl()
+ * dùng BASE_URL).
+ *
+ * @param float|int $amount  Số tiền VNĐ cần chuyển (sau khuyến mãi nếu có).
+ * @param string    $addInfo Nội dung chuyển khoản, vd "BITIS DH002".
+ * @return string URL ảnh PNG VietQR.
+ */
+function getVietQrUrl(float|int $amount, string $addInfo): string
+{
+    $amount = max(0, (int)$amount);
+
+    return 'https://img.vietqr.io/image/'
+        . rawurlencode(VIETQR_BANK_ID) . '-'
+        . rawurlencode(VIETQR_ACCOUNT_NO) . '-'
+        . rawurlencode(VIETQR_TEMPLATE) . '.png'
+        . '?amount=' . $amount
+        . '&addInfo=' . urlencode($addInfo)
+        . '&accountName=' . urlencode(VIETQR_ACCOUNT_NAME);
+}

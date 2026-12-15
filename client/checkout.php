@@ -398,6 +398,126 @@ require_once __DIR__ . '/../includes/header_client.php';
                 </div>
             </div>
         </div>
+
+        <!-- ========== MODAL QUÉT MÃ QR CHUYỂN KHOẢN (Chặng 7) ========== -->
+        <div class="modal fade" id="qrTransferModal" tabindex="-1"
+             aria-labelledby="qrTransferModalLabel" aria-hidden="true"
+             data-qr-base="https://img.vietqr.io/image/<?= e(VIETQR_BANK_ID) ?>-<?= e(VIETQR_ACCOUNT_NO) ?>-<?= e(VIETQR_TEMPLATE) ?>.png"
+             data-qr-account-name="<?= e(VIETQR_ACCOUNT_NAME) ?>">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-semibold" id="qrTransferModalLabel">
+                            <i class="bi bi-qr-code me-2"></i>Quét mã QR chuyển khoản
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="text-center mb-3">
+                            <img id="vietqr_img"
+                                 src="<?= e(getVietQrUrl($promoFinal, 'BITIS ' . (string)($customer['SoDienThoai'] ?? ''))) ?>"
+                                 alt="Mã VietQR chuyển khoản"
+                                 class="img-fluid border rounded bg-white"
+                                 style="max-width: 240px;">
+                        </div>
+                        <ul class="list-unstyled mb-3">
+                            <li class="d-flex justify-content-between py-1 border-bottom">
+                                <span class="text-muted">Số tài khoản</span>
+                                <span class="fw-semibold"><?= e(VIETQR_ACCOUNT_NO) ?></span>
+                            </li>
+                            <li class="d-flex justify-content-between py-1 border-bottom">
+                                <span class="text-muted">Chủ tài khoản</span>
+                                <span class="fw-semibold"><?= e(VIETQR_ACCOUNT_NAME) ?></span>
+                            </li>
+                            <li class="d-flex justify-content-between py-1 border-bottom">
+                                <span class="text-muted">Số tiền</span>
+                                <span class="fw-bold text-primary" id="qr_amount"><?= e(formatVND($promoFinal)) ?></span>
+                            </li>
+                            <li class="d-flex justify-content-between py-1 border-bottom">
+                                <span class="text-muted">Nội dung CK</span>
+                                <span class="fw-bold" id="qr_add_info">BITIS <?= e((string)($customer['SoDienThoai'] ?? '')) ?></span>
+                            </li>
+                        </ul>
+                        <div class="alert alert-info py-2 mb-0 small">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Quét mã bằng ứng dụng ngân hàng, sau đó bấm Xác nhận đặt hàng.
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                            <i class="bi bi-arrow-left me-1"></i>Quay lại
+                        </button>
+                        <button type="button" class="btn btn-cta" id="btn_confirm_qr">
+                            <i class="bi bi-bag-check me-1"></i>Xác nhận đặt hàng
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            // Luồng Chuyển khoản: kiểm tra 3 ô người nhận → mở Modal VietQR →
+            // bấm "Xác nhận đặt hàng" trong Modal mới submit form (tạo đơn
+            // Chờ xác nhận / Chưa thanh toán). COD submit thẳng như cũ (Chặng 7).
+            document.addEventListener('DOMContentLoaded', function () {
+                var form = document.getElementById('form_dat_hang');
+                var modalEl = document.getElementById('qrTransferModal');
+                if (!form || !modalEl || typeof bootstrap === 'undefined') {
+                    return;
+                }
+                var modal = new bootstrap.Modal(modalEl);
+
+                form.addEventListener('submit', function (e) {
+                    var pt = form.querySelector('input[name="phuong_thuc_thanh_toan"]:checked');
+                    if (!pt || pt.value !== 'Chuyển khoản') {
+                        return; // COD → submit bình thường, không đụng tới.
+                    }
+                    e.preventDefault();
+
+                    // 1) Kiểm tra hợp lệ 3 ô thông tin người nhận (khớp server).
+                    if (!form.checkValidity()) {
+                        form.reportValidity();
+                        return;
+                    }
+                    var sdtInput = document.getElementById('sdt_nguoi_nhan');
+                    if (sdtInput && !/^[0-9]{9,11}$/.test(sdtInput.value.trim())) {
+                        sdtInput.setCustomValidity('Số điện thoại người nhận không hợp lệ (9–11 chữ số).');
+                        sdtInput.reportValidity();
+                        sdtInput.setCustomValidity('');
+                        return;
+                    }
+
+                    // 2) Cập nhật QR theo số tiền thực tế sau khuyến mãi + SĐT hiện tại.
+                    var sdt = (sdtInput ? sdtInput.value : '').trim();
+                    var tongEl = document.getElementById('don_hang_tong_tien');
+                    var amount = parseInt((tongEl ? tongEl.textContent : '').replace(/[^0-9]/g, ''), 10) || 0;
+                    var img = document.getElementById('vietqr_img');
+                    if (img) {
+                        img.src = modalEl.getAttribute('data-qr-base')
+                            + '?amount=' + amount
+                            + '&addInfo=' + encodeURIComponent('BITIS ' + sdt)
+                            + '&accountName=' + encodeURIComponent(modalEl.getAttribute('data-qr-account-name') || '');
+                    }
+                    var amountEl = document.getElementById('qr_amount');
+                    if (amountEl) {
+                        amountEl.textContent = amount.toLocaleString('vi-VN') + ' ₫';
+                    }
+                    var infoEl = document.getElementById('qr_add_info');
+                    if (infoEl) {
+                        infoEl.textContent = 'BITIS ' + sdt;
+                    }
+
+                    modal.show();
+                });
+
+                // "Xác nhận đặt hàng" trong Modal → đóng Modal rồi submit native
+                // (form.submit() KHÔNG fire event 'submit' nên không mở lại Modal).
+                document.getElementById('btn_confirm_qr').addEventListener('click', function () {
+                    modal.hide();
+                    form.submit();
+                });
+            });
+        </script>
     <?php endif; ?>
 </section>
 

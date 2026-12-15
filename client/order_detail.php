@@ -107,9 +107,11 @@ $laChoDuyet = ($trangThai === ORDER_STATUS_PENDING);
 
 // Chặng 4: đơn Chuyển khoản CHƯA thanh toán → hiển thị khung hướng dẫn
 // chuyển khoản với nội dung bắt buộc "BITIS [MaHD]".
+// Chặng 7: bỏ qua đơn đã hủy; bổ sung mã VietQR cạnh thông tin tài khoản.
 $canChuyenKhoan = $payment !== null
     && ($payment['PhuongThucTT'] ?? '') === 'Chuyển khoản'
-    && ($payment['TrangThai'] ?? '') === PAYMENT_STATUS_UNPAID;
+    && ($payment['TrangThai'] ?? '') === PAYMENT_STATUS_UNPAID
+    && $trangThai !== ORDER_STATUS_CANCELLED;
 
 $tongTienHang = 0;
 $chietKhauTong = 0;
@@ -189,6 +191,25 @@ foreach ($lines as $line) {
                                 <div class="border rounded bg-light px-3 py-2 fw-bold text-center"
                                      style="letter-spacing: 1px; font-size: 1.05rem;">
                                     BITIS <?= e($maHD) ?>
+                                </div>
+                            </div>
+
+                            <!-- Mã VietQR cạnh thông tin tài khoản (Chặng 7) -->
+                            <div class="col-sm-5 text-center">
+                                <img src="<?= e(getVietQrUrl((int)$order['TongTien'], 'BITIS ' . $maHD)) ?>"
+                                     alt="Mã VietQR chuyển khoản <?= e($maHD) ?>"
+                                     class="img-fluid border rounded bg-white"
+                                     style="max-width: 240px;">
+                            </div>
+                            <div class="col-sm-7">
+                                <div class="small text-muted mb-1">Tài khoản nhận tiền</div>
+                                <div class="fw-semibold"><?= e(VIETQR_ACCOUNT_NAME) ?></div>
+                                <div class="border rounded bg-light px-3 py-2 fw-bold text-center mt-1"
+                                     style="letter-spacing: 1px; font-size: 1.05rem;">
+                                    <?= e(VIETQR_ACCOUNT_NO) ?>
+                                </div>
+                                <div class="small text-muted mt-1">
+                                    Ngân hàng <?= e(VIETQR_BANK_ID) ?> – quét mã hoặc chuyển đúng nội dung bên trên.
                                 </div>
                             </div>
                         </div>

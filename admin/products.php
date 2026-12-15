@@ -173,11 +173,6 @@ require_once __DIR__ . '/../includes/header_admin.php';
         </div>
     </form>
 
-    <p class="text-muted small mb-3">
-        Giá niêm yết <strong>đã bao gồm thuế GTGT 8%</strong>. Tổng tồn kho = tổng <code>SoLuongTon</code>
-        của tất cả biến thể sản phẩm.
-    </p>
-
     <div class="admin-table table-responsive">
         <table class="table align-middle mb-0">
             <thead>

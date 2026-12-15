@@ -221,7 +221,6 @@ require_once __DIR__ . '/../includes/header_admin.php';
 <div class="card border mb-4">
     <div class="card-header bg-white">
         <span class="fw-semibold"><i class="bi bi-cash-coin me-1"></i>Lương cơ bản theo chức vụ</span>
-        <small class="text-muted">– Áp dụng tập trung cho toàn bộ nhân viên của chức vụ đó.</small>
     </div>
     <div class="admin-table table-responsive">
         <table class="table align-middle mb-0">
@@ -268,9 +267,6 @@ require_once __DIR__ . '/../includes/header_admin.php';
             <i class="bi <?= $editId !== '' ? 'bi-pencil-square' : 'bi-person-plus' ?> me-1"></i>
             <?= $editId !== '' ? 'Chỉnh sửa nhân viên: ' . e($editId) : 'Thêm nhân viên mới' ?>
         </span>
-        <?php if ($editId === ''): ?>
-            <small class="text-muted">– Tự động tạo tài khoản đăng nhập (mật khẩu hash Bcrypt).</small>
-        <?php endif; ?>
     </div>
     <div class="card-body">
         <form method="post" action="<?= e($formAction) ?>">
