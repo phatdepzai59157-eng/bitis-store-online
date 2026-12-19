@@ -349,8 +349,8 @@ try {
             && $left['THANHTOAN'] === $sampleCount['THANHTOAN']
             && $left['KHACHHANG'] === $sampleCount['KHACHHANG']
             && $left['KHUYENMAI'] === $sampleCount['KHUYENMAI']
-            && $left['SANPHAM'] === 5
-            && $left['BIENTHE'] === 7
+            && $left['SANPHAM'] === 13
+            && $left['BIENTHE'] === 30
             && $left['TAIKHOAN'] === 7
             && $stockLeft === $stockSnapshot
             && $cartLeft === $sampleCart

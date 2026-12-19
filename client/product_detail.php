@@ -118,11 +118,12 @@ foreach ($imageRows as $row) {
     $imagesByColor[$row['maMau']]['rows'][] = $row;
 }
 
-// Số đôi còn hàng tại CHTT Huế 2 (tổng tồn mọi biến thể của sản phẩm).
+// Dòng báo tồn kho NỀN HỒNG NHẠT rõ ràng (Chặng 9): "Tồn kho còn: X" –
+// số đôi tổng mọi biến thể tại CHTT Huế 2.
 $storeStockText = $totalStock > 0
-    ? 'Còn ' . $totalStock . ' đôi tại ' . $storeShortName
-    : 'Hết hàng tại ' . $storeShortName;
-$storeStockClass = $totalStock > 0 ? 'stock-store-badge' : 'stock-store-badge is-out';
+    ? 'Tồn kho còn: ' . $totalStock . ' đôi tại ' . $storeShortName
+    : 'Tồn kho còn: 0 đôi – Hết hàng tại ' . $storeShortName;
+$storeStockClass = $totalStock > 0 ? 'stock-highlight' : 'stock-highlight is-out';
 
 // Bảng quy đổi kích cỡ giày Biti's (Size EU – Size US – độ dài bàn chân cm).
 $sizeGuide = [
@@ -284,10 +285,10 @@ require_once __DIR__ . '/../includes/header_client.php';
                     <span class="text-muted small">Giá đã bao gồm thuế GTGT 8%</span>
                 </div>
 
-                <!-- Số đôi còn hàng tại CHTT Huế 2 (Chặng 2) -->
+                <!-- Dòng báo tồn kho nền hồng nhạt – "Tồn kho còn: X" (Chặng 9) -->
                 <div class="mb-3">
                     <span class="<?= e($storeStockClass) ?>">
-                        <i class="bi bi-shop"></i><?= e($storeStockText) ?>
+                        <i class="bi bi-box-seam"></i><?= e($storeStockText) ?>
                     </span>
                 </div>
 

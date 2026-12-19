@@ -97,15 +97,17 @@ try {
         && $rows[0]['TenSP'] === 'Giày Thể Thao Nam Biti\'s Hunter Street HSM008602'
         && $rows[0]['TenMau'] === 'Nâu Đậm' && $rows[0]['TenKT'] === '39');
 
-    $rows = searchSkuForPos($pdo, 'Hunter');   // theo TenSP → BT005 + BT006 (SP001)
+    $rows = searchSkuForPos($pdo, 'Hunter');   // theo TenSP → SP001, SP006, SP007, SP009, SP013
     $got  = array_column($rows, 'MaBienThe');
     sort($got);
-    check('sku_theo_ten_sp', $got === ['BT005', 'BT006']);
+    check('sku_theo_ten_sp', $got === ['BT005', 'BT006', 'BT008', 'BT009', 'BT010',
+        'BT011', 'BT012', 'BT013', 'BT017', 'BT018', 'BT028', 'BT029', 'BT030']);
 
     $rows = searchSkuForPos($pdo, 'sandal');   // LIKE không phân biệt hoa thường
-    $got  = array_column($rows, 'MaBienThe');  // SP002 (BT003, BT007) + SP005 (BT004)
+    $got  = array_column($rows, 'MaBienThe');  // SP002 (BT003, BT007) + SP005 (BT004) + SP008–SP012
     sort($got);
-    check('sku_hoa_thuong', $got === ['BT003', 'BT004', 'BT007']);
+    check('sku_hoa_thuong', $got === ['BT003', 'BT004', 'BT007', 'BT014', 'BT015', 'BT016',
+        'BT017', 'BT018', 'BT022', 'BT023', 'BT024', 'BT025', 'BT026', 'BT027']);
 
     check('sku_rong_rong', searchSkuForPos($pdo, '') === []);
     check('sku_khong_khac', searchSkuForPos($pdo, 'khong-ton-tai-xyz-123') === []);

@@ -9,6 +9,7 @@ require_once __DIR__ . '/auth_guard.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../models/cart_model.php';   // getCartTotalItems() – US06
+require_once __DIR__ . '/../models/product_model.php'; // getCategoriesByGroup() – mega-menu (Chặng 9)
 
 $pageTitle   = $pageTitle ?? 'Biti\'s Store Huế 2';
 $currentFile = basename($_SERVER['SCRIPT_NAME']);
@@ -32,9 +33,24 @@ if ($isCustomer && !empty($_SESSION['ma_kh'])) {
     unset($_SESSION['cart_count']);
 }
 
+// Nhóm / thương hiệu đang xem (Chặng 9) – dùng để tô đậm menu.
+$currentGt    = in_array((string)($_GET['gt'] ?? ''), ['nam', 'nu', 'tre_em'], true)
+    ? (string)$_GET['gt']
+    : '';
+$currentBrand = ((string)($_GET['brand'] ?? '')) === 'hunter' ? 'hunter' : '';
+
 // Trạng thái menu đang active.
-$activeHome   = ($currentFile === 'index.php' && empty($_GET['dm']));
+$activeHome   = ($currentFile === 'index.php' && empty($_GET['dm'])
+    && $currentGt === '' && $currentBrand === '');
 $activeOrders = ($currentFile === 'orders.php');
+
+// Mega-menu Nam / Nữ / Trẻ em (Chặng 9): mỗi nhóm gồm cột "Tất cả sản phẩm"
+// + cột "Giày - Dép" với các danh mục THỰC CÓ sản phẩm đang bán trong nhóm đó.
+$megaGroups = [
+    'nam'    => ['label' => 'Nam',    'items' => getCategoriesByGroup($pdo, 'nam')],
+    'nu'     => ['label' => 'Nữ',     'items' => getCategoriesByGroup($pdo, 'nu')],
+    'tre_em' => ['label' => 'Trẻ em', 'items' => getCategoriesByGroup($pdo, 'tre_em')],
+];
 
 // Nút "Về quản trị" cho nhân viên/quản lý đang xem trang khách hàng –
 // trang mặc định theo chức vụ (Chặng 6).
@@ -81,6 +97,48 @@ if (!empty($_SESSION['ma_nv'])) {
                     <a class="nav-link nav-link-client<?= $activeHome ? ' active' : '' ?>"
                        href="<?= e(BASE_URL) ?>/client/index.php">Trang chủ</a>
                 </li>
+
+                <?php // Mega-menu nhóm Nam / Nữ / Trẻ em – hover (desktop) / bấm (mobile). ?>
+                <?php foreach ($megaGroups as $gtKey => $megaGroup): ?>
+                    <?php $isCurrentGt = ($currentGt === $gtKey); ?>
+                    <li class="nav-item dropdown nav-mega">
+                        <a class="nav-link nav-link-client dropdown-toggle<?= $isCurrentGt ? ' active' : '' ?>"
+                           href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <?= e($megaGroup['label']) ?>
+                        </a>
+                        <div class="dropdown-menu mega-menu">
+                            <div class="mega-inner">
+                                <!-- Cột 1: toàn bộ sản phẩm của nhóm -->
+                                <div class="mega-col">
+                                    <a class="mega-all"
+                                       href="<?= e(BASE_URL) ?>/client/index.php?gt=<?= rawurlencode($gtKey) ?>">
+                                        <i class="bi bi-grid-3x3-gap me-1"></i>Tất cả sản phẩm <?= e($megaGroup['label']) ?>
+                                    </a>
+                                </div>
+                                <!-- Cột 2: các danh mục thực có sản phẩm trong nhóm -->
+                                <div class="mega-col">
+                                    <div class="mega-heading">Giày - Dép</div>
+                                    <?php if ($megaGroup['items'] === []): ?>
+                                        <span class="mega-empty">Chưa có sản phẩm</span>
+                                    <?php else: ?>
+                                        <?php foreach ($megaGroup['items'] as $megaCat): ?>
+                                            <a class="mega-link"
+                                               href="<?= e(BASE_URL) ?>/client/index.php?gt=<?= rawurlencode($gtKey) ?>&amp;dm=<?= rawurlencode((string)$megaCat['MaDM']) ?>">
+                                                <?= e($megaCat['TenDM']) ?>
+                                            </a>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+
+                <li class="nav-item">
+                    <a class="nav-link nav-link-client<?= $currentBrand === 'hunter' ? ' active' : '' ?>"
+                       href="<?= e(BASE_URL) ?>/client/index.php?brand=hunter">Hunter</a>
+                </li>
+
                 <?php if ($isCustomer): ?>
                     <li class="nav-item">
                         <a class="nav-link nav-link-client<?= $activeOrders ? ' active' : '' ?>"
@@ -165,3 +223,24 @@ if (!empty($_SESSION['ma_nv'])) {
         </div>
     </div>
 </nav>
+
+<script>
+    // Mega-menu Nam / Nữ / Trẻ em (Chặng 9): trên desktop menu mở bằng hover (CSS),
+    // trên mobile mở bằng Bootstrap dropdown (bấm). Nếu người bấm nút khi đang hover
+    // rồi bỏ chuột đi, Bootstrap giữ .show → tự đóng để không bị 2 menu mở cùng lúc.
+    (function () {
+        var isDesktop = window.matchMedia('(min-width: 992px)');
+        document.querySelectorAll('.nav-mega').forEach(function (item) {
+            item.addEventListener('mouseleave', function () {
+                if (!isDesktop.matches || typeof bootstrap === 'undefined') {
+                    return;
+                }
+                var toggle = item.querySelector('[data-bs-toggle="dropdown"]');
+                var menu = item.querySelector('.dropdown-menu');
+                if (toggle && menu && menu.classList.contains('show')) {
+                    bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
+                }
+            });
+        });
+    })();
+</script>

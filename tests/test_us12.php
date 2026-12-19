@@ -46,7 +46,7 @@ try {
      * 1. getProductsWithSummary – dữ liệu mẫu
      * ============================================================ */
     $all = getProductsWithSummary($pdo);
-    check('summary_so_luong_5', count($all) === 5);
+    check('summary_so_luong_13', count($all) === 13);
 
     $byMa = array_column($all, null, 'MaSP');
 
@@ -70,7 +70,7 @@ try {
 
     /* --- tìm theo TenSP --- */
     $r = getProductsWithSummary($pdo, 'Sandal');
-    check('summary_kw_ten_sp', count($r) === 2);   // SP002 + SP005
+    check('summary_kw_ten_sp', count($r) === 6);   // SP002, SP005, SP008, SP009, SP011, SP012
 
     /* --- tìm theo MaSKU --- */
     $r = getProductsWithSummary($pdo, 'HSM008602');
@@ -84,20 +84,22 @@ try {
 
     /* --- lọc danh mục --- */
     $r = getProductsWithSummary($pdo, '', 'DM05');
-    check('summary_loc_dm05', count($r) === 2);    // SP003 + SP004
+    check('summary_loc_dm05', count($r) === 3);    // SP003 + SP004 + SP010
 
     $r = getProductsWithSummary($pdo, '', 'DM03');
-    check('summary_loc_dm03_rong', count($r) === 0);
+    check('summary_loc_dm03_1', count($r) === 1);  // SP013
 
     $r = getProductsWithSummary($pdo, '', 'DM999');
     check('summary_loc_dm_khong_ton_tai', count($r) === 0);
 
     /* --- kết hợp keyword + danh mục --- */
     $r = getProductsWithSummary($pdo, 'Sandal', 'DM04');
-    check('summary_kw_va_dm', count($r) === 1 && $r[0]['MaSP'] === 'SP005');
+    check('summary_kw_va_dm', count($r) === 3
+        && in_array('SP005', array_column($r, 'MaSP'), true));   // SP005, SP011, SP012
 
     $r = getProductsWithSummary($pdo, 'Sandal', 'DM02');
-    check('summary_kw_va_dm_2', count($r) === 1 && $r[0]['MaSP'] === 'SP002');
+    check('summary_kw_va_dm_2', count($r) === 3
+        && in_array('SP002', array_column($r, 'MaSP'), true));   // SP002, SP008, SP009
 
     /* ============================================================
      * 2. getProductById
@@ -145,10 +147,10 @@ try {
      * 5. searchVariantsQuick (US13) – trên dữ liệu mẫu
      * ============================================================ */
     $allVar = searchVariantsQuick($pdo);
-    check('quick_tat_ca_7', count($allVar) === 7);
+    check('quick_tat_ca_30', count($allVar) === 30);
 
     $r = searchVariantsQuick($pdo, 'Hunter');
-    check('quick_kw_ten_sp', count($r) === 2);   // SP001 có 2 biến thể
+    check('quick_kw_ten_sp', count($r) === 13);   // SP001(2) + SP006(3) + SP007(3) + SP009(2) + SP013(3)
 
     $r = searchVariantsQuick($pdo, 'HSM008602');
     check('quick_kw_ma_sku', count($r) === 2);
@@ -157,16 +159,17 @@ try {
     check('quick_kw_khong_khop', count($r) === 0);
 
     $r = searchVariantsQuick($pdo, '', 'M01');
-    check('quick_loc_mau', count($r) === 3);     // BT002, BT003, BT007
+    check('quick_loc_mau', count($r) === 9);     // BT002, BT003, BT007 + BT008, BT013, BT014, BT017, BT021, BT023
 
     $r = searchVariantsQuick($pdo, '', '', 'S39');
-    check('quick_loc_size', count($r) === 3);    // BT001, BT002, BT006
+    check('quick_loc_size', count($r) === 7);    // BT001, BT002, BT006 + BT008, BT011, BT014, BT017
 
     $r = searchVariantsQuick($pdo, '', 'M01', 'S39');
-    check('quick_loc_mau_va_size', count($r) === 1);   // BT002
+    check('quick_loc_mau_va_size', count($r) === 4);   // BT002, BT008, BT014, BT017
 
     $r = searchVariantsQuick($pdo, 'Hunter', 'M04');   // keyword + maMau
-    check('quick_kw_va_mau', count($r) === 1 && $r[0]['MaSKU'] === 'HSM008602NAD39');
+    check('quick_kw_va_mau', count($r) === 2
+        && in_array('HSM008602NAD39', array_column($r, 'MaSKU'), true));   // BT006 + BT011
 
     $row = searchVariantsQuick($pdo, 'HSM008602NAD39')[0] ?? [];
     check('quick_dong_day_du', ($row['TenSP'] ?? '') !== ''
@@ -270,10 +273,10 @@ try {
     $r = addVariant($pdo, $maSP, 'M01', 'S34', 'TESTUS12SKU1', 5);
     check('variant_add_ok', $r['error'] === '' && str_starts_with((string)$r['ma_bien_the'], 'BT'));
     $maBT1 = $r['ma_bien_the'];
-    check('variant_add_ma_tiep_teo', $maBT1 === 'BT008');
+    check('variant_add_ma_tiep_teo', $maBT1 === 'BT031');
 
     $r = addVariant($pdo, $maSP, 'M02', 'S37', 'TESTUS12SKU2', 0);
-    check('variant_add_ton_0', $r['error'] === '' && $r['ma_bien_the'] === 'BT009');
+    check('variant_add_ton_0', $r['error'] === '' && $r['ma_bien_the'] === 'BT032');
     $maBT2 = $r['ma_bien_the'];
 
     check('variant_sp_khong_ton_tai',
@@ -314,11 +317,11 @@ try {
     $r = addProductImage($pdo, $maSP, 'M01', 'assets/images/products/test_us12_a.jpg', 0);
     check('image_add_thuong_ok', $r['error'] === '' && str_starts_with((string)$r['ma_hinh_anh'], 'HA'));
     $ha1 = $r['ma_hinh_anh'];
-    check('image_add_ma_tiep_teo', $ha1 === 'HA007');
+    check('image_add_ma_tiep_teo', $ha1 === 'HA016');
 
     // 8.2 Ảnh đại diện → ảnh cũ của cùng MaSP phải reset về 0.
     $r = addProductImage($pdo, $maSP, 'M02', 'assets/images/products/test_us12_b.jpg', 1);
-    check('image_add_dai_dien_ok', $r['error'] === '' && $r['ma_hinh_anh'] === 'HA008');
+    check('image_add_dai_dien_ok', $r['error'] === '' && $r['ma_hinh_anh'] === 'HA017');
     $ha2 = $r['ma_hinh_anh'];
 
     $imgs = getImagesByProduct($pdo, $maSP);
@@ -329,7 +332,7 @@ try {
 
     // 8.3 Ảnh đại diện thứ 2 → chỉ ảnh mới nhất là đại diện.
     $r = addProductImage($pdo, $maSP, null, 'assets/images/products/test_us12_c.jpg', 1);
-    check('image_add_dai_dien_2_ok', $r['error'] === '' && $r['ma_hinh_anh'] === 'HA009');
+    check('image_add_dai_dien_2_ok', $r['error'] === '' && $r['ma_hinh_anh'] === 'HA018');
     $ha3 = $r['ma_hinh_anh'];
 
     $imgs = getImagesByProduct($pdo, $maSP);
@@ -411,8 +414,8 @@ try {
             'KICHTHUOC' => (int)$pdo->query('SELECT COUNT(*) FROM KICHTHUOC')->fetchColumn(),
         ];
         $expected = [
-            'SANPHAM' => 5, 'BIENTHE' => 7, 'HINHANH' => 6,
-            'DANHMUC' => 5, 'MAUSAC' => 4, 'KICHTHUOC' => 5,
+            'SANPHAM' => 13, 'BIENTHE' => 30, 'HINHANH' => 15,
+            'DANHMUC' => 5, 'MAUSAC' => 8, 'KICHTHUOC' => 13,
         ];
         $cleanOk = $left === $expected;
         check('cleanup_ve_du_lieu_mau', $cleanOk);
