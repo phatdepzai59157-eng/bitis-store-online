@@ -238,7 +238,7 @@ try {
                 ['MaKH' => 'KH003', 'MaBienThe' => 'BT001', 'SoLuong' => 2],
             ]
             && $left['HOADON'] === 5
-            && $left['SANPHAM'] === 5
+            && $left['SANPHAM'] === 13
             && $left['TAIKHOAN'] === 7;
         check('cleanup_ve_du_lieu_mau', $cleanOk);
         echo 'CLEANUP: ' . json_encode($left, JSON_UNESCAPED_UNICODE)

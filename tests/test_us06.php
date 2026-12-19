@@ -267,12 +267,12 @@ try {
         ];
         $cleanOk = $left['GIOHANG'] === $sampleCart
             && $left['KHACHHANG'] === 4
-            && $left['SANPHAM'] === 5
-            && $left['BIENTHE'] === 7
-            && $left['HINHANH'] === 6
+            && $left['SANPHAM'] === 13
+            && $left['BIENTHE'] === 30
+            && $left['HINHANH'] === 15
             && $left['DANHMUC'] === 5
-            && $left['MAUSAC'] === 4
-            && $left['KICHTHUOC'] === 5
+            && $left['MAUSAC'] === 8
+            && $left['KICHTHUOC'] === 13
             && $left['TAIKHOAN'] === 7;
         check('cleanup_ve_du_lieu_mau', $cleanOk);
         echo 'CLEANUP: ' . json_encode($left, JSON_UNESCAPED_UNICODE)

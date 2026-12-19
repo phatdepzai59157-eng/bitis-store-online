@@ -105,7 +105,7 @@ try {
             echo '       → lệch tại ' . $row['MaBienThe'] . "\n";
         }
     }
-    check('va_luot_qua_toan_bo_' . count($allVariants) . '_bien_the', $roundTripOk && count($allVariants) === 7);
+    check('va_luot_qua_toan_bo_' . count($allVariants) . '_bien_the', $roundTripOk && count($allVariants) === 30);
 
     /* ============================================================
      * 2. getColorsByProduct
@@ -127,8 +127,8 @@ try {
     check('colors_sp_khong_ton_tai', getColorsByProduct($pdo, 'SP999') === []);
     check('colors_ma_rong', getColorsByProduct($pdo, '') === []);
 
-    // Khác getColors(): getColors() lấy toàn bộ 4 màu, hàm này chỉ màu của SP.
-    check('colors_khac_getColors_chung', count(getColors($pdo)) === 4 && count(getColorsByProduct($pdo, 'SP003')) === 1);
+    // Khác getColors(): getColors() lấy toàn bộ 8 màu, hàm này chỉ màu của SP.
+    check('colors_khac_getColors_chung', count(getColors($pdo)) === 8 && count(getColorsByProduct($pdo, 'SP003')) === 1);
 
     /* ============================================================
      * 3. getSizesByProduct (sắp tăng dần theo số size)
@@ -148,7 +148,7 @@ try {
     check('sizes_ma_rong', getSizesByProduct($pdo, '') === []);
 
     // SP003/SP004 có 1 màu + 1 size → đúng 1 tổ hợp (khác SP001: 2×2 nhưng chỉ 2 tổ hợp thật).
-    check('sizes_khac_getSizes_chung', count(getSizes($pdo)) === 5 && count(getSizesByProduct($pdo, 'SP003')) === 1);
+    check('sizes_khac_getSizes_chung', count(getSizes($pdo)) === 13 && count(getSizesByProduct($pdo, 'SP003')) === 1);
 
     /* ============================================================
      * 4. getImagesByProduct – kèm MaMau (đổi ảnh theo màu)
@@ -262,8 +262,8 @@ try {
             'KICHTHUOC' => (int)$pdo->query('SELECT COUNT(*) FROM KICHTHUOC')->fetchColumn(),
         ];
         $expected = [
-            'SANPHAM' => 5, 'BIENTHE' => 7, 'HINHANH' => 6,
-            'DANHMUC' => 5, 'MAUSAC' => 4, 'KICHTHUOC' => 5,
+            'SANPHAM' => 13, 'BIENTHE' => 30, 'HINHANH' => 15,
+            'DANHMUC' => 5, 'MAUSAC' => 8, 'KICHTHUOC' => 13,
         ];
         $cleanOk = $left === $expected;
         check('cleanup_ve_du_lieu_mau', $cleanOk);

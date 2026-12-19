@@ -354,10 +354,6 @@ require_once __DIR__ . '/../includes/header_admin.php';
         </div>
     </div>
 <?php else: ?>
-    <div class="form-text">
-        Nhập họ tên (VD: <strong>Dương</strong>), số điện thoại (VD: <strong>0912800081</strong>)
-        hoặc từ khóa <strong>'vãng lai'</strong> rồi bấm Tra cứu.
-    </div>
 <?php endif; ?>
 
 <?php require_once __DIR__ . '/../includes/footer_admin.php'; ?>

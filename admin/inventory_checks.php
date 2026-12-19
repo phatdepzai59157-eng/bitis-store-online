@@ -125,7 +125,6 @@ require_once __DIR__ . '/../includes/header_admin.php';
 <div class="card border mb-4">
     <div class="card-header bg-white">
         <span class="fw-semibold"><i class="bi bi-plus-square me-1"></i>Lập phiếu kiểm kê mới</span>
-        <small class="text-muted">– Trạng thái "Đang kiểm", chưa đổi kho. Tồn hệ thống tự nạp. Chỉ quản lý chốt.</small>
     </div>
     <div class="card-body">
         <?php if ($variants === []): ?>

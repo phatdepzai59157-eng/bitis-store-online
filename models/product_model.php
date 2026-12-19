@@ -985,6 +985,8 @@ function searchVariantsQuick(PDO $pdo, string $keyword = '', string $maMau = '',
  *   - max_price : GiaBan <= giá trị (số >= 0).
  *   - ma_mau    : sản phẩm có ít nhất 1 biến thể màu này.
  *   - ma_kt     : sản phẩm có ít nhất 1 biến thể size này.
+ *   - gt        : nhóm Nam / Nữ / Trẻ em (xem storefrontGroupCondition()).
+ *   - brand     : thương hiệu, vd 'hunter' → ThuongHieu LIKE '%hunter%'.
  *
  * Kèm theo: ảnh đại diện (HINHANH_SANPHAM.LaAnhDaiDien = 1), GiaBan
  * (SANPHAM.GiaBan – ĐÃ bao gồm VAT 8%) và TongTonKho:
@@ -1004,6 +1006,8 @@ function getStorefrontProducts(PDO $pdo, array $filters = []): array
     $maxPrice = $filters['max_price']              ?? '';
     $maMau   = trim((string)($filters['ma_mau']    ?? ''));
     $maKT    = trim((string)($filters['ma_kt']     ?? ''));
+    $gt      = trim((string)($filters['gt']        ?? ''));
+    $brand   = trim((string)($filters['brand']     ?? ''));
 
     $conditions = [
         'sp.TrangThai = :trang_thai_sp',
@@ -1053,6 +1057,19 @@ function getStorefrontProducts(PDO $pdo, array $filters = []): array
             . ' WHERE bx.MaSP = sp.MaSP' . $variantSql . ')';
     }
 
+    // 6. Nhóm Nam / Nữ / Trẻ em (Chặng 9 – mega-menu) – điều kiện dùng chung.
+    [$groupSql, $groupParams] = storefrontGroupCondition($gt);
+    if ($groupSql !== '') {
+        $conditions[] = $groupSql;
+        $params += $groupParams;
+    }
+
+    // 7. Thương hiệu (Chặng 9): brand=hunter → ThuongHieu LIKE '%hunter%'.
+    if ($brand !== '') {
+        $conditions[] = 'sp.ThuongHieu LIKE :brand';
+        $params[':brand'] = '%' . $brand . '%';
+    }
+
     // 5. Tổng tồn kho khả dụng (khớp bộ lọc màu/size nếu có).
     $stockSql = 'COALESCE((SELECT SUM(bx2.SoLuongTon) FROM BIENTHE_SANPHAM bx2'
         . ' WHERE bx2.MaSP = sp.MaSP';
@@ -1088,6 +1105,153 @@ function getStorefrontProducts(PDO $pdo, array $filters = []): array
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
+
+    return $stmt->fetchAll();
+}
+
+/* ============================================================
+ * 8b. LỌC THEO NHÓM Nam / Nữ / Trẻ em (Chặng 9 – mega-menu)
+ * ============================================================ */
+
+/**
+ * Điều kiện lọc theo nhóm giới tính – dùng CHUNG cho getStorefrontProducts()
+ * và các hàm lọc danh mục / màu sắc / kích cỡ theo nhóm.
+ *
+ *   - nam    : TenSP LIKE '%Nam%'     (không lẫn đồ trẻ em).
+ *   - nu     : TenSP LIKE '%Nữ%'.
+ *   - tre_em : MaDM = 'DM04' HOẶC ThuongHieu = 'Biti''s Kids' HOẶC TenSP LIKE '%Bé%'.
+ *
+ * @param string $gt 'nam' | 'nu' | 'tre_em' | '' (rỗng = không lọc nhóm).
+ * @return array{0: string, 1: array} [điều kiện SQL (rỗng = bỏ lọc), tham số].
+ */
+function storefrontGroupCondition(string $gt): array
+{
+    switch ($gt) {
+        case 'nam':
+            return ['sp.TenSP LIKE :gt_nam', [':gt_nam' => '%Nam%']];
+
+        case 'nu':
+            return ['sp.TenSP LIKE :gt_nu', [':gt_nu' => '%Nữ%']];
+
+        case 'tre_em':
+            return [
+                "(sp.MaDM = 'DM04' OR sp.ThuongHieu = :gt_kids OR sp.TenSP LIKE :gt_be)",
+                [':gt_kids' => 'Biti\'s Kids', ':gt_be' => '%Bé%'],
+            ];
+
+        default:
+            return ['', []];
+    }
+}
+
+/**
+ * Danh mục ĐANG CÓ sản phẩm bán trong nhóm Nam / Nữ / Trẻ em (Chặng 9) –
+ * dùng cho mega-menu trong header_client.php và bộ lọc sidebar.
+ *
+ * $gt rỗng → trả về toàn bộ danh mục đang hiển thị (như getCategories()).
+ *
+ * @return array Each row: MaDM, TenDM, MoTa, TrangThai, SoLuongSP
+ *               (SoLuongSP chỉ đếm sản phẩm đang bán trong nhóm).
+ */
+function getCategoriesByGroup(PDO $pdo, string $gt): array
+{
+    [$groupSql, $groupParams] = storefrontGroupCondition($gt);
+    if ($groupSql === '') {
+        return getCategories($pdo, CATEGORY_STATUS_VISIBLE);
+    }
+
+    $sql = 'SELECT dm.MaDM,
+                   dm.TenDM,
+                   dm.MoTa,
+                   dm.TrangThai,
+                   COUNT(sp.MaSP) AS SoLuongSP
+            FROM DANHMUC dm
+            JOIN SANPHAM sp ON sp.MaDM = dm.MaDM
+            WHERE dm.TrangThai = :trang_thai_dm
+              AND sp.TrangThai = :trang_thai_sp
+              AND ' . $groupSql . '
+            GROUP BY dm.MaDM, dm.TenDM, dm.MoTa, dm.TrangThai
+            ORDER BY dm.MaDM';
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([
+        ':trang_thai_dm' => CATEGORY_STATUS_VISIBLE,
+        ':trang_thai_sp' => PRODUCT_STATUS_SELLING,
+    ] + $groupParams);
+
+    return $stmt->fetchAll();
+}
+
+/**
+ * Màu sắc CÓ biến thể của sản phẩm đang bán trong nhóm Nam / Nữ / Trẻ em
+ * (Chặng 9) – vào mục "Nữ" sẽ không thấy màu chỉ có ở giày nam / trẻ em.
+ *
+ * $gt rỗng → trả về toàn bộ màu (như getColors()).
+ *
+ * @return array Each row: MaMau, TenMau, SoLuongBienThe (trong nhóm).
+ */
+function getColorsByGroup(PDO $pdo, string $gt): array
+{
+    [$groupSql, $groupParams] = storefrontGroupCondition($gt);
+    if ($groupSql === '') {
+        return getColors($pdo);
+    }
+
+    $sql = 'SELECT ms.MaMau,
+                   ms.TenMau,
+                   COUNT(bt.MaBienThe) AS SoLuongBienThe
+            FROM MAUSAC ms
+            JOIN BIENTHE_SANPHAM bt ON bt.MaMau = ms.MaMau
+            JOIN SANPHAM sp ON sp.MaSP = bt.MaSP
+            JOIN DANHMUC dm ON dm.MaDM = sp.MaDM
+            WHERE dm.TrangThai = :trang_thai_dm
+              AND sp.TrangThai = :trang_thai_sp
+              AND ' . $groupSql . '
+            GROUP BY ms.MaMau, ms.TenMau
+            ORDER BY ms.MaMau';
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([
+        ':trang_thai_dm' => CATEGORY_STATUS_VISIBLE,
+        ':trang_thai_sp' => PRODUCT_STATUS_SELLING,
+    ] + $groupParams);
+
+    return $stmt->fetchAll();
+}
+
+/**
+ * Kích cỡ CÓ biến thể của sản phẩm đang bán trong nhóm Nam / Nữ / Trẻ em
+ * (Chặng 9) – vào mục "Nam" sẽ không thấy size trẻ em 30–34.
+ *
+ * $gt rỗng → trả về toàn bộ size (như getSizes()).
+ *
+ * @return array Each row: MaKT, TenKT, SoLuongBienThe (trong nhóm).
+ */
+function getSizesByGroup(PDO $pdo, string $gt): array
+{
+    [$groupSql, $groupParams] = storefrontGroupCondition($gt);
+    if ($groupSql === '') {
+        return getSizes($pdo);
+    }
+
+    $sql = 'SELECT kt.MaKT,
+                   kt.TenKT,
+                   COUNT(bt.MaBienThe) AS SoLuongBienThe
+            FROM KICHTHUOC kt
+            JOIN BIENTHE_SANPHAM bt ON bt.MaKT = kt.MaKT
+            JOIN SANPHAM sp ON sp.MaSP = bt.MaSP
+            JOIN DANHMUC dm ON dm.MaDM = sp.MaDM
+            WHERE dm.TrangThai = :trang_thai_dm
+              AND sp.TrangThai = :trang_thai_sp
+              AND ' . $groupSql . '
+            GROUP BY kt.MaKT, kt.TenKT
+            ORDER BY CAST(kt.TenKT AS DECIMAL(10,2)), kt.MaKT';
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([
+        ':trang_thai_dm' => CATEGORY_STATUS_VISIBLE,
+        ':trang_thai_sp' => PRODUCT_STATUS_SELLING,
+    ] + $groupParams);
 
     return $stmt->fetchAll();
 }

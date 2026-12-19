@@ -150,7 +150,6 @@ require_once __DIR__ . '/../includes/header_admin.php';
             <i class="bi <?= $editId !== '' ? 'bi-pencil-square' : 'bi-plus-square' ?> me-1"></i>
             <?= $editId !== '' ? 'Chỉnh sửa khuyến mãi: ' . e($editId) : 'Thêm khuyến mãi mới' ?>
         </span>
-        <small class="text-muted">– Mã code duy nhất, giá trị giảm &gt; 0 (phần trăm tối đa 100%).</small>
     </div>
     <div class="card-body">
         <form method="post" action="<?= e($formAction) ?>">
@@ -196,12 +195,6 @@ require_once __DIR__ . '/../includes/header_admin.php';
                     <label class="form-label" for="ngay_ket_thuc">Đến ngày <span class="text-danger">*</span></label>
                     <input class="form-control" type="date" id="ngay_ket_thuc" name="ngay_ket_thuc"
                            value="<?= e($val('ngay_ket_thuc', date('Y-m-d', strtotime('+30 days')))) ?>" required>
-                </div>
-                <div class="col-md-10 d-flex align-items-end">
-                    <div class="form-text">
-                        Ví dụ: <strong>50000</strong> với "Số tiền" = giảm 50.000₫;
-                        <strong>10</strong> với "Phần trăm" = giảm 10%. Sau ngày kết thúc mã tự hết hạn.
-                    </div>
                 </div>
             </div>
 
