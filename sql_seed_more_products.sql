@@ -78,12 +78,12 @@ INSERT IGNORE INTO `BIENTHE_SANPHAM` (`MaBienThe`, `MaSP`, `MaMau`, `MaKT`, `MaS
 --     các mẫu mới chưa có file thật → đặt đường dẫn chuẩn theo tên gợi ý,
 --     trang sẽ tự hiển thị placeholder khi file chưa tồn tại).
 INSERT IGNORE INTO `HINHANH_SANPHAM` (`MaHinhAnh`, `MaSP`, `MaMau`, `DuongDanAnh`, `LaAnhDaiDien`) VALUES
-('HA007', 'SP006', 'M01', 'assets/images/products/hsm017600_den.webp', 1),
-('HA008', 'SP007', 'M06', 'assets/images/products/hsm016800_cam.webp', 1),
-('HA009', 'SP008', 'M01', 'assets/images/products/bym000700_den.webp', 1),
-('HA010', 'SP009', 'M01', 'assets/images/products/hem001600_den.webp', 1),
-('HA011', 'SP010', 'M02', 'assets/images/products/bxm002600_trang.webp', 1),
-('HA012', 'SP011', 'M06', 'assets/images/products/beb009598_cam.webp', 1),
+('HA007', 'SP006', 'M01', 'assets/images/products/hsm017600_xanhduong.webp', 1),
+('HA008', 'SP007', 'M06', 'assets/images/products/hsm016800_den.webp', 1),
+('HA009', 'SP008', 'M01', 'assets/images/products/bym000700_cam.webp', 1),
+('HA010', 'SP009', 'M01', 'assets/images/products/hem001600_xanhduong.webp', 1),
+('HA011', 'SP010', 'M02', 'assets/images/products/bxm002600_xanhduong.webp', 1),
+('HA012', 'SP011', 'M06', 'assets/images/products/beb009598_xanhnhot.webp', 1),
 ('HA013', 'SP012', 'M08', 'assets/images/products/beg000797_hong.webp', 1),
 ('HA014', 'SP013', 'M05', 'assets/images/products/hsw011000_xanhduong.webp', 1),
 ('HA015', 'SP013', 'M02', 'assets/images/products/hsw011000_trang.webp', 0);
