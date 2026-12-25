@@ -217,10 +217,12 @@ require_once __DIR__ . '/../includes/header_admin.php';
             <tr>
                 <th>Mã KM</th>
                 <th>Mã code</th>
+                <th>Phân loại</th>
                 <th>Tên chương trình</th>
                 <th>Loại giảm</th>
                 <th class="text-end">Giá trị</th>
                 <th>Khoảng áp dụng</th>
+                <th>Lượt đã dùng</th>
                 <th>Trạng thái</th>
                 <th style="min-width: 90px;">Thao tác</th>
             </tr>
@@ -228,7 +230,7 @@ require_once __DIR__ . '/../includes/header_admin.php';
         <tbody>
             <?php if ($promotions === []): ?>
                 <tr>
-                    <td colspan="8" class="text-center text-muted py-4">Chưa có khuyến mãi nào.</td>
+                    <td colspan="10" class="text-center text-muted py-4">Chưa có khuyến mãi nào.</td>
                 </tr>
             <?php endif; ?>
             <?php foreach ($promotions as $km): ?>
@@ -236,10 +238,27 @@ require_once __DIR__ . '/../includes/header_admin.php';
                 // Badge hết hạn tự theo ngày hiện tại > NgayKetThuc.
                 $hetHan = ($today > (string)$km['NgayKetThuc']);
                 $sapBD  = ($today < (string)$km['NgayBatDau']);
+                // Phân loại mã: Flash Sale / Thanh lý / Thường.
+                $nhomCode = 'normal';
+                if (isFlashSalePromoCode((string)$km['MaCode'])) {
+                    $nhomCode = 'flash_sale';
+                } elseif (isClearancePromoCode((string)$km['MaCode'])) {
+                    $nhomCode = 'clearance';
+                }
+                $luotDaDung = getPromoUsedCount($pdo, (string)$km['MaKM']);
                 ?>
                 <tr>
                     <td><span class="fw-semibold"><?= e($km['MaKM']) ?></span></td>
                     <td><code><?= e($km['MaCode']) ?></code></td>
+                    <td>
+                        <?php if ($nhomCode === 'flash_sale'): ?>
+                            <span class="badge text-bg-danger">Flash Sale</span>
+                        <?php elseif ($nhomCode === 'clearance'): ?>
+                            <span class="badge text-bg-info">Thanh lý</span>
+                        <?php else: ?>
+                            <span class="badge text-bg-light border text-dark">Thường</span>
+                        <?php endif; ?>
+                    </td>
                     <td><?= e($km['TenChuongTrinh']) ?></td>
                     <td>
                         <span class="badge <?= $km['LoaiGiam'] === PROMO_TYPE_PERCENT ? 'text-bg-primary' : 'text-bg-info' ?>">
@@ -254,6 +273,15 @@ require_once __DIR__ . '/../includes/header_admin.php';
                     <td>
                         <?= e(date('d/m/Y', strtotime((string)$km['NgayBatDau']))) ?>
                         – <?= e(date('d/m/Y', strtotime((string)$km['NgayKetThuc']))) ?>
+                    </td>
+                    <td>
+                        <?php if ($nhomCode === 'flash_sale'): ?>
+                            <span class="fw-semibold <?= $luotDaDung >= FLASH_SALE_DEFAULT_QUOTA ? 'text-danger' : '' ?>">
+                                <?= e($luotDaDung . ' / ' . FLASH_SALE_DEFAULT_QUOTA . ' suất') ?>
+                            </span>
+                        <?php else: ?>
+                            <span><?= e($luotDaDung . ' lượt') ?></span>
+                        <?php endif; ?>
                     </td>
                     <td>
                         <?php if ($hetHan): ?>

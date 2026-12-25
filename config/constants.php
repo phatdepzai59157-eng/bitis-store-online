@@ -17,6 +17,8 @@ define('ROLE_WAREHOUSE', 'CV04');  // Nhân viên kho
 define('VAT_RATE', 0.08);            // VAT 8% – SANPHAM.GiaBan ĐÃ bao gồm VAT, không cộng thêm khi tính tiền.
 define('RETURN_DAYS_LIMIT', 7);      // Thời hạn đổi trả (ngày).
 define('LOW_STOCK_THRESHOLD', 10);   // Ngưỡng cảnh báo tồn kho thấp.
+define('FLASH_SALE_DEFAULT_QUOTA', 10); // Số suất ưu đãi tối đa mỗi mã Flash Sale / sản phẩm khi tính tiến độ bán.
+define('CLEARANCE_MAX_STOCK', 5);    // Ngưỡng lẻ size gợi ý thanh lý.
 
 // VietQR – tài khoản nhận tiền demo cho luồng đặt hàng "Chuyển khoản" (Chặng 7).
 // Dùng cho ảnh QR tĩnh img.vietqr.io ở client/checkout.php và client/order_detail.php.

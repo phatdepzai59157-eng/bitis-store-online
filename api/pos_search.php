@@ -2,7 +2,9 @@
 /**
  * api/pos_search.php (US14 – Sprint 3)
  * Endpoint AJAX tìm nhanh tại quầy POS:
- *   - type=sku&q=...        : tìm biến thể theo MaSKU hoặc TenSP (chỉ còn hàng).
+ *   - type=sku&q=...        : tìm biến thể theo MaSKU hoặc TenSP. Trả đủ cả
+ *                             biến thể SoLuongTon <= 0 để giao diện đánh dấu
+ *                             "Hết hàng" và chặn thêm vào giỏ (Chặng A 3).
  *   - type=customer&phone=... : tìm khách hàng trong KHACHHANG theo SoDienThoai.
  *
  * Quyền: CV01 (Quản lý) hoặc CV02 (Thu ngân) – tương đương
@@ -23,7 +25,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/constants.php';
 require_once __DIR__ . '/../includes/auth_guard.php';   // khởi tạo session
 require_once __DIR__ . '/../includes/helpers.php';
-require_once __DIR__ . '/../models/product_model.php';  // searchSkuForPos()
+require_once __DIR__ . '/../models/product_model.php';  // searchVariantsQuick() – gồm cả SKU hết hàng
 require_once __DIR__ . '/../models/user_model.php';     // searchCustomerByPhone()
 
 /**
@@ -75,8 +77,38 @@ $phone = trim((string)($_REQUEST['phone'] ?? ''));
 
 try {
     if ($type === 'sku') {
-        // Từ khóa rỗng (đang gõ dở) hoặc quá dài → mảng rỗng, không lỗi.
-        $items = ($q === '' || mb_strlen($q) > 100) ? [] : searchSkuForPos($pdo, $q);
+        // Trả cả biến thể SoLuongTon <= 0 (Chặng A 3): giao diện POS đánh dấu
+        // "Hết hàng" và chặn thêm giỏ; tồn kho thực vẫn được khóa FOR UPDATE
+        // khi lập hóa đơn ở models/order_model.php – createPosOrder().
+        $items = [];
+        if ($q !== '' && mb_strlen($q) <= 100) {
+            foreach (searchVariantsQuick($pdo, $q) as $row) {
+                $items[] = [
+                    'MaBienThe'  => (string)$row['MaBienThe'],
+                    'MaSKU'      => (string)$row['MaSKU'],
+                    'TenSP'      => (string)$row['TenSP'],
+                    'TenMau'     => (string)$row['TenMau'],
+                    'TenKT'      => (string)$row['TenKT'],
+                    'GiaBan'     => (int)$row['GiaBan'],
+                    'SoLuongTon' => (int)$row['SoLuongTon'],
+                ];
+            }
+
+            // Ưu tiên khớp đúng MaSKU lên đầu, sau đó mới theo tên sản phẩm/MaSKU.
+            usort($items, static function (array $a, array $b) use ($q): int {
+                $aExact = (strcasecmp($a['MaSKU'], $q) === 0) ? 0 : 1;
+                $bExact = (strcasecmp($b['MaSKU'], $q) === 0) ? 0 : 1;
+                if ($aExact !== $bExact) {
+                    return $aExact <=> $bExact;
+                }
+                $byName = strcasecmp($a['TenSP'], $b['TenSP']);
+                if ($byName !== 0) {
+                    return $byName;
+                }
+                return strcasecmp($a['MaSKU'], $b['MaSKU']);
+            });
+            $items = array_slice($items, 0, 20);
+        }
 
         respondPosSearch([
             'success' => true,

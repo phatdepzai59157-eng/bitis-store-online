@@ -23,9 +23,14 @@ requireRole([ROLE_ADMIN, ROLE_CASHIER]);
 /* ---------- AJAX: kiểm tra mã khuyến mãi (trả JSON – trước mọi output HTML) ---------- */
 if (($_POST['action'] ?? '') === 'check_promo') {
     header('Content-Type: application/json; charset=utf-8');
-    $maCode   = trim((string)($_POST['ma_code'] ?? ''));
-    $subtotal = (int)($_POST['subtotal'] ?? 0);
-    $result   = validatePromoCode($pdo, $maCode, $subtotal);
+    $maCode     = trim((string)($_POST['ma_code'] ?? ''));
+    $subtotal   = (int)($_POST['subtotal'] ?? 0);
+    $variantIds = json_decode((string)($_POST['cart_variants'] ?? '[]'), true);
+    if (!is_array($variantIds)) {
+        $variantIds = [];
+    }
+    $cartItems = getProductMetaByVariants($pdo, $variantIds);
+    $result    = validatePromoCode($pdo, $maCode, $subtotal, $cartItems);
     echo json_encode($result, JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -159,6 +164,21 @@ require __DIR__ . '/../includes/header_admin.php';
     .pos-search-item-sku   { font-family: monospace; }
     .pos-search-item-price { color: var(--bs-primary, #0052B4); font-weight: 600; }
     .pos-search-item-stock { color: var(--bs-success, #198754); }
+
+    /* ===== Kết quả tìm kiếm: biến thể hết hàng (Chặng A 3) ===== */
+    .pos-search-item.pos-search-item--out {
+        opacity: 0.68;
+        cursor: not-allowed;
+        background-color: #fff5f5;
+    }
+    .pos-search-item.pos-search-item--out:hover {
+        background-color: #fff5f5;
+    }
+    .pos-search-item--out .pos-search-item-stock {
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+    }
 
     /* ===== Ô tìm kiếm: neo dropdown ngay dưới cột ô nhập ===== */
     .pos-search-field { position: relative; }
@@ -425,5 +445,88 @@ require __DIR__ . '/../includes/header_admin.php';
 </div>
 
 <script src="<?= e(BASE_URL) ?>/assets/js/pos.js"></script>
+<script>
+/**
+ * admin/pos.php – Đồng bộ trạng thái hết hàng ở kết quả tìm kiếm (Chặng A 3).
+ * api/pos_search.php trả cả biến thể SoLuongTon <= 0; pos.js render "Còn 0 đôi"
+ * → đổi thành badge đỏ "Hết hàng", làm mờ dòng và chặn click thêm vào giỏ.
+ */
+(function () {
+    'use strict';
+
+    var resultsBox = document.getElementById('pos-sku-results');
+    if (!resultsBox) { return; }
+
+    function normalizeText(value) {
+        return String(value || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function showOutOfStockToast() {
+        var alertBox = document.getElementById('pos-alerts');
+        if (!alertBox) { return; }
+
+        var alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-danger alert-dismissible fade show pos-alert';
+        alertDiv.setAttribute('role', 'alert');
+
+        var msg = document.createElement('span');
+        msg.textContent = 'Sản phẩm đã hết hàng – không thể thêm vào giỏ.';
+        alertDiv.appendChild(msg);
+
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close';
+        closeBtn.setAttribute('data-bs-dismiss', 'alert');
+        closeBtn.setAttribute('aria-label', 'Đóng');
+        alertDiv.appendChild(closeBtn);
+
+        alertBox.appendChild(alertDiv);
+        window.setTimeout(function () {
+            if (alertDiv.parentNode) { alertDiv.parentNode.removeChild(alertDiv); }
+        }, 4000);
+    }
+
+    function markOutOfStockResults() {
+        var items = resultsBox.querySelectorAll('.pos-search-item[data-idx]');
+        Array.prototype.forEach.call(items, function (item) {
+            if (item.getAttribute('data-het-hang') === '1') { return; }
+
+            var stockEl = item.querySelector('.pos-search-item-stock');
+            if (!stockEl) { return; }
+
+            var match = normalizeText(stockEl.textContent).match(/^Còn\s+(-?\d+)\s+đôi$/);
+            if (!match || parseInt(match[1], 10) > 0) { return; }
+
+            item.setAttribute('data-het-hang', '1');
+            item.classList.add('pos-search-item--out');
+            item.setAttribute('title', 'Hết hàng – không thể thêm vào giỏ');
+            stockEl.className = 'pos-search-item-stock badge rounded-pill text-bg-danger';
+            stockEl.textContent = 'Hết hàng';
+        });
+    }
+
+    // Chặn click vào kết quả hết hàng trước listener thêm giỏ của pos.js.
+    resultsBox.addEventListener('click', function (event) {
+        var target = event.target;
+        var item = (target && target.closest)
+            ? target.closest('.pos-search-item[data-idx]')
+            : null;
+        if (!item || item.getAttribute('data-het-hang') !== '1') { return; }
+
+        event.preventDefault();
+        event.stopPropagation();
+        showOutOfStockToast();
+    }, true);
+
+    if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(markOutOfStockResults).observe(resultsBox, {
+            childList: true,
+            subtree: true,
+            characterData: true
+        });
+    }
+    markOutOfStockResults();
+})();
+</script>
 
 <?php require __DIR__ . '/../includes/footer_admin.php'; ?>

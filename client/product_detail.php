@@ -27,6 +27,22 @@ if ($prod === null) {
     http_response_code(404);
 }
 
+// Bóc nhãn kỹ thuật [...] khỏi MoTa (Chặng A 2B) – chỉ hiển thị mô tả sạch.
+$badgeMeta       = parseProductBadgeMeta($prod !== null ? ($prod['MoTa'] ?? null) : null);
+$badgeType       = (string)$badgeMeta['type'];
+$discountPct     = (int)$badgeMeta['discount_pct'];
+$cleanDescription = trim((string)$badgeMeta['clean_description']);
+$isSaleBadge     = in_array($badgeType, ['flash_sale', 'clearance'], true);
+$displayOriginal = 0;
+if ($prod !== null && $isSaleBadge) {
+    $giaHienTai = (int)round((float)$prod['GiaBan']);
+    if ($badgeMeta['original_price'] !== null && (int)$badgeMeta['original_price'] > $giaHienTai) {
+        $displayOriginal = (int)$badgeMeta['original_price'];
+    } elseif ($discountPct > 0 && $discountPct < 100 && $giaHienTai > 0) {
+        $displayOriginal = (int)round($giaHienTai * 100 / (100 - $discountPct));
+    }
+}
+
 $pageTitle = $prod !== null
     ? $prod['TenSP'] . ' – Biti\'s Store Huế 2'
     : 'Không tìm thấy sản phẩm';
@@ -92,6 +108,18 @@ foreach ($variants as $v) {
     $stockBySize[$maKT] = ($stockBySize[$maKT] ?? 0) + (int)$v['SoLuongTon'];
 }
 
+// Số đôi còn theo TỪNG màu (cộng mọi size) → màu hết sạch tồn bị khóa chọn.
+$stockByColor = [];
+foreach ($variants as $v) {
+    $maMau = (string)$v['MaMau'];
+    $stockByColor[$maMau] = ($stockByColor[$maMau] ?? 0) + (int)$v['SoLuongTon'];
+}
+
+// Có biến thể màu/size hay chưa (dùng cho thông báo & khóa mua hàng).
+$hasVariant = ($colors !== [] && $sizes !== []);
+// Hết sạch tồn (mọi biến thể SoLuongTon = 0) → "Hết hàng – Tạm ngừng đặt".
+$isOutOfStock = ($hasVariant && $totalStock <= 0);
+
 // Tổ hợp Màu–Size CÓ biến thể nhưng SoLuongTon = 0 → JS làm mờ nút tương ứng.
 $emptyComboList = [];
 foreach ($variants as $v) {
@@ -122,7 +150,9 @@ foreach ($imageRows as $row) {
 // số đôi tổng mọi biến thể tại CHTT Huế 2.
 $storeStockText = $totalStock > 0
     ? 'Tồn kho còn: ' . $totalStock . ' đôi tại ' . $storeShortName
-    : 'Tồn kho còn: 0 đôi – Hết hàng tại ' . $storeShortName;
+    : ($isOutOfStock
+        ? 'Tồn kho còn: 0 đôi – Hết hàng – Tạm ngừng đặt tại ' . $storeShortName
+        : 'Tồn kho còn: 0 đôi – Hết hàng tại ' . $storeShortName);
 $storeStockClass = $totalStock > 0 ? 'stock-highlight' : 'stock-highlight is-out';
 
 // Bảng quy đổi kích cỡ giày Biti's (Size EU – Size US – độ dài bàn chân cm).
@@ -159,10 +189,9 @@ if ($commonImages !== []) {
     ];
 }
 
-// Trạng thái bán: sản phẩm Tạm ẩn hoặc chưa có biến thể → chặn thêm giỏ hàng.
+// Trạng thái bán: sản phẩm Tạm ẩn, chưa có biến thể hoặc hết sạch tồn → chặn thêm giỏ hàng.
 $isSelling   = $prod !== null && $prod['TrangThai'] === PRODUCT_STATUS_SELLING;
-$hasVariant  = ($colors !== [] && $sizes !== []);
-$buyBlocked  = ($prod === null || !$isSelling || !$hasVariant);
+$buyBlocked  = ($prod === null || !$isSelling || !$hasVariant || $isOutOfStock);
 
 require_once __DIR__ . '/../includes/header_client.php';
 ?>
@@ -205,6 +234,7 @@ require_once __DIR__ . '/../includes/header_client.php';
          data-url-check="<?= e(BASE_URL) ?>/api/check_variant.php"
          data-combos="<?= e($comboStr) ?>"
          data-empty="<?= e($emptyComboStr) ?>"
+         data-out-of-stock="<?= $isOutOfStock ? '1' : '0' ?>"
          data-buy-blocked="<?= $buyBlocked ? '1' : '0' ?>">
 
         <div class="row g-4 mb-5">
@@ -273,6 +303,13 @@ require_once __DIR__ . '/../includes/header_client.php';
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                     <span class="text-muted fw-semibold"><?= e($prod['ThuongHieu']) ?></span>
                     <span class="badge text-bg-light border"><?= e($prod['TenDM']) ?></span>
+                    <?php if ($badgeType === 'new_arrival'): ?>
+                        <span class="badge text-bg-success"><i class="bi bi-stars me-1"></i>Mới</span>
+                    <?php elseif ($badgeType === 'flash_sale'): ?>
+                        <span class="badge text-bg-danger"><i class="bi bi-lightning-charge-fill me-1"></i>Flash Sale</span>
+                    <?php elseif ($badgeType === 'clearance'): ?>
+                        <span class="badge text-bg-warning text-dark"><i class="bi bi-tags-fill me-1"></i>Thanh lý</span>
+                    <?php endif; ?>
                     <span class="badge <?= $isSelling ? 'text-bg-success' : 'text-bg-secondary' ?>">
                         <?= e($prod['TrangThai']) ?>
                     </span>
@@ -280,8 +317,16 @@ require_once __DIR__ . '/../includes/header_client.php';
 
                 <h1 class="h3 fw-bold mb-2"><?= e($prod['TenSP']) ?></h1>
 
-                <div class="d-flex flex-wrap align-items-baseline gap-3 mb-1">
+                <div class="d-flex flex-wrap align-items-baseline gap-2 gap-md-3 mb-1">
                     <span class="fs-3 fw-bold text-primary"><?= e(formatVND($prod['GiaBan'])) ?></span>
+                    <?php if ($isSaleBadge && $displayOriginal > (int)$prod['GiaBan']): ?>
+                        <span class="text-muted text-decoration-line-through">
+                            <?= e(formatVND($displayOriginal)) ?>
+                        </span>
+                    <?php endif; ?>
+                    <?php if ($isSaleBadge && $discountPct > 0): ?>
+                        <span class="badge rounded-pill text-bg-danger">-<?= $discountPct ?>%</span>
+                    <?php endif; ?>
                     <span class="text-muted small">Giá đã bao gồm thuế GTGT 8%</span>
                 </div>
 
@@ -292,8 +337,19 @@ require_once __DIR__ . '/../includes/header_client.php';
                     </span>
                 </div>
 
-                <?php if ($prod['MoTa'] !== null && $prod['MoTa'] !== ''): ?>
-                    <p class="text-muted mb-3"><?= nl2br(e($prod['MoTa'])) ?></p>
+                <?php if ($isOutOfStock): ?>
+                    <!-- Đồng bộ trạng thái hết hàng toàn sản phẩm (Chặng A 3) -->
+                    <div class="alert alert-danger py-2 mb-3" role="alert" id="thong-bao-het-hang">
+                        <i class="bi bi-slash-circle me-1"></i>
+                        <strong>Hết hàng – Tạm ngừng đặt</strong>
+                        <div class="small">
+                            Tất cả biến thể của sản phẩm đang tạm hết tồn tại <?= e($storeShortName) ?>.
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($cleanDescription !== ''): ?>
+                    <p class="text-muted mb-3"><?= nl2br(e($cleanDescription)) ?></p>
                 <?php endif; ?>
 
                 <div class="d-flex flex-wrap gap-3 small text-muted mb-3">
@@ -318,9 +374,18 @@ require_once __DIR__ . '/../includes/header_client.php';
                         <span class="text-muted">Chưa có màu nào.</span>
                     <?php else: ?>
                         <?php foreach ($colors as $color): ?>
+                            <?php
+                            $tonMau    = (int)($stockByColor[$color['MaMau']] ?? 0);
+                            $isOutMau  = ($tonMau <= 0);
+                            ?>
                             <button type="button"
-                                    class="btn-pill-option js-color"
+                                    class="btn-pill-option js-color<?= $isOutMau ? ' text-decoration-line-through' : '' ?>"
                                     data-ma-mau="<?= e($color['MaMau']) ?>"
+                                    data-out="<?= $isOutMau ? '1' : '0' ?>"
+                                    <?= $isOutMau ? 'disabled aria-disabled="true"' : '' ?>
+                                    title="<?= $isOutMau
+                                        ? 'Màu ' . e($color['TenMau']) . ' đã hết hàng'
+                                        : 'Màu ' . e($color['TenMau']) ?>"
                                     aria-pressed="false">
                                 <?= e($color['TenMau']) ?>
                             </button>
@@ -348,7 +413,7 @@ require_once __DIR__ . '/../includes/header_client.php';
                                 $isOutSize = ($tonSize <= 0);
                                 ?>
                                 <button type="button"
-                                        class="btn-size-option js-size"
+                                        class="btn-size-option js-size<?= $isOutSize ? ' text-decoration-line-through' : '' ?>"
                                         data-ma-kt="<?= e($size['MaKT']) ?>"
                                         data-out="<?= $isOutSize ? '1' : '0' ?>"
                                         <?= $isOutSize ? 'disabled aria-disabled="true"' : '' ?>
@@ -497,5 +562,97 @@ require_once __DIR__ . '/../includes/header_client.php';
 
 <script src="<?= e(BASE_URL) ?>/assets/js/product_variant.js" defer></script>
 <script src="<?= e(BASE_URL) ?>/assets/js/cart.js" defer></script>
+<script>
+/**
+ * Đồng bộ trạng thái hết hàng trên trang chi tiết (Chặng A 3):
+ *  - Đổi nhãn "Hết hàng" của product_variant.js thành
+ *    "Hết hàng – Tạm ngừng đặt".
+ *  - Khóa chắc các nút màu đã hết sạch tồn (data-out="1") kể cả khi
+ *    refreshOptionStates() của product_variant.js bật lại.
+ */
+(function () {
+    'use strict';
+
+    var root = document.getElementById('product-variant');
+    if (!root) { return; }
+
+    var OUT_LABEL  = 'Hết hàng – Tạm ngừng đặt';
+    var outOfStock = root.getAttribute('data-out-of-stock') === '1';
+    var tonKhoEl   = document.getElementById('ton_kho_hien_thi');
+    var btnThemGio = document.getElementById('btn_them_gio_hang');
+
+    function syncOutOfStockLabel() {
+        if (!tonKhoEl) { return; }
+        var text = (tonKhoEl.textContent || '').replace(/\s+/g, ' ').trim();
+
+        if (text === 'Hết hàng'
+            || (outOfStock && text === 'Chọn Màu sắc và Kích cỡ')
+        ) {
+            tonKhoEl.textContent = OUT_LABEL;
+            tonKhoEl.className = 'text-danger fw-bold';
+        }
+    }
+
+    if (tonKhoEl) {
+        if (typeof MutationObserver !== 'undefined') {
+            new MutationObserver(syncOutOfStockLabel).observe(tonKhoEl, {
+                childList: true,
+                characterData: true,
+                subtree: true
+            });
+        }
+        window.setTimeout(syncOutOfStockLabel, 0);
+    }
+
+    var outColorButtons = Array.prototype.slice.call(
+        root.querySelectorAll('.js-color[data-out="1"]')
+    );
+
+    function lockOutColorButtons() {
+        outColorButtons.forEach(function (btn) {
+            if (!btn.disabled) { btn.disabled = true; }
+            if (btn.getAttribute('aria-disabled') !== 'true') {
+                btn.setAttribute('aria-disabled', 'true');
+            }
+            if (!btn.classList.contains('text-decoration-line-through')) {
+                btn.classList.add('text-decoration-line-through');
+            }
+        });
+        if (outOfStock && btnThemGio && !btnThemGio.disabled) {
+            btnThemGio.disabled = true;
+        }
+    }
+
+    // Chặn click màu hết hàng trước listener của product_variant.js.
+    root.addEventListener('click', function (event) {
+        var target = event.target;
+        var btn = (target && target.closest)
+            ? target.closest('.js-color[data-out="1"]')
+            : null;
+        if (btn) {
+            event.preventDefault();
+            event.stopPropagation();
+            lockOutColorButtons();
+        }
+    }, true);
+
+    // Sau mỗi lần chọn lại (refreshOptionStates), khóa lại màu hết tồn.
+    root.addEventListener('click', function () {
+        window.setTimeout(lockOutColorButtons, 0);
+    });
+
+    if (typeof MutationObserver !== 'undefined') {
+        outColorButtons.forEach(function (btn) {
+            new MutationObserver(lockOutColorButtons).observe(btn, {
+                attributes: true,
+                attributeFilter: ['disabled']
+            });
+        });
+    }
+
+    lockOutColorButtons();
+    window.setTimeout(lockOutColorButtons, 0);
+})();
+</script>
 
 <?php require_once __DIR__ . '/../includes/footer_client.php'; ?>

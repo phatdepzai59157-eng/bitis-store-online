@@ -286,6 +286,84 @@ function parseReceiverAddress(string $diaChiGiaoHang): array
 }
 
 /**
+ * Bóc tách nhãn kỹ thuật ở đầu SANPHAM.MoTa thành metadata giao diện.
+ *
+ * Nhận diện các tiền tố:
+ *   [Flash Sale -XX% | Giá gốc ...đ]  → type = 'flash_sale'
+ *   [Hàng Mới Về]                     → type = 'new_arrival'
+ *   [Thanh Lý -XX% | Giá gốc ...đ]    → type = 'clearance'
+ * Không có nhãn (hoặc nhãn khác)      → type = 'regular'.
+ *
+ * clean_description luôn cắt bỏ phần [...] ở đầu để không lộ tag kỹ thuật
+ * ra giao diện khách hàng.
+ *
+ * @return array{type: string, discount_pct: int, original_price: int|null, clean_description: string}
+ */
+function parseProductBadgeMeta(?string $moTa): array
+{
+    $raw = trim((string)($moTa ?? ''));
+    $meta = [
+        'type'              => 'regular',
+        'discount_pct'      => 0,
+        'original_price'    => null,
+        'clean_description' => $raw,
+    ];
+    if ($raw === '') {
+        return $meta;
+    }
+
+    $rest          = $raw;
+    $type          = 'regular';
+    $discountPct   = 0;
+    $originalPrice = null;
+
+    // Bóc toàn bộ nhãn [...] ở đầu mô tả (nếu có).
+    while (preg_match('/^\s*\[([^\]]*)\]\s*/u', $rest, $m)) {
+        $tag  = trim($m[1]);
+        $rest = substr($rest, strlen($m[0]));
+
+        if (preg_match('/^Flash\s*Sale\b/iu', $tag)) {
+            if ($type === 'regular') {
+                $type = 'flash_sale';
+            }
+            if (preg_match('/(\d+)\s*%/u', $tag, $pct)) {
+                $discountPct = (int)$pct[1];
+            }
+            if ($originalPrice === null && preg_match('/Giá\s*gốc\s*([0-9][0-9\.,\s]*)/iu', $tag, $price)) {
+                $digits = preg_replace('/[^0-9]/', '', $price[1]);
+                if ($digits !== null && $digits !== '') {
+                    $originalPrice = (int)$digits;
+                }
+            }
+        } elseif (preg_match('/^Hàng\s*Mới\s*Về/iu', $tag)) {
+            if ($type === 'regular') {
+                $type = 'new_arrival';
+            }
+        } elseif (preg_match('/^Thanh\s*L[ýy]/iu', $tag)) {
+            if ($type === 'regular') {
+                $type = 'clearance';
+            }
+            if (preg_match('/(\d+)\s*%/u', $tag, $pct)) {
+                $discountPct = (int)$pct[1];
+            }
+            if ($originalPrice === null && preg_match('/Giá\s*gốc\s*([0-9][0-9\.,\s]*)/iu', $tag, $price)) {
+                $digits = preg_replace('/[^0-9]/', '', $price[1]);
+                if ($digits !== null && $digits !== '') {
+                    $originalPrice = (int)$digits;
+                }
+            }
+        }
+    }
+
+    $meta['type']              = $type;
+    $meta['discount_pct']      = $discountPct;
+    $meta['original_price']    = $originalPrice;
+    $meta['clean_description'] = trim($rest);
+
+    return $meta;
+}
+
+/**
  * Tạo URL ảnh mã VietQR tĩnh (dịch vụ img.vietqr.io) cho luồng đặt hàng
  * "Chuyển khoản" – Chặng 7.
  *

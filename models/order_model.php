@@ -178,6 +178,7 @@ function createOnlineOrder(
                        g.SoLuong,
                        bt.SoLuongTon,
                        sp.TenSP,
+                       sp.MoTa,
                        sp.GiaBan
                 FROM GIOHANG g
                 JOIN BIENTHE_SANPHAM bt ON bt.MaBienThe = g.MaBienThe
@@ -223,7 +224,7 @@ function createOnlineOrder(
         $discount = 0;
 
         if ($maCode !== '') {
-            $promoResult = validatePromoCode($pdo, $maCode, $subtotal);
+            $promoResult = validatePromoCode($pdo, $maCode, $subtotal, $rows);
 
             if ($promoResult['valid'] !== true) {
                 if ($ownTransaction) {
@@ -717,12 +718,13 @@ function createPosOrder(
         }
 
         // ---------- 3. Khóa & kiểm tồn kho từng biến thể (FOR UPDATE) ----------
-        $lines    = [];   // ['ma_bien_the', 'so_luong', 'gia_ban', 'ten_sp']
+        $lines    = [];   // ['ma_bien_the', 'so_luong', 'gia_ban', 'ten_sp', 'MoTa']
         $subtotal = 0;
 
         foreach ($qtyByVariant as $maBienThe => $soLuong) {
             $sql = 'SELECT bt.SoLuongTon,
                            sp.TenSP,
+                           sp.MoTa,
                            sp.GiaBan
                     FROM BIENTHE_SANPHAM bt
                     JOIN SANPHAM sp ON sp.MaSP = bt.MaSP
@@ -759,6 +761,7 @@ function createPosOrder(
                 'so_luong'    => $soLuong,
                 'gia_ban'     => $giaBan,
                 'ten_sp'      => (string)$row['TenSP'],
+                'MoTa'        => $row['MoTa'],
             ];
             $subtotal += $soLuong * $giaBan;
         }
@@ -768,7 +771,7 @@ function createPosOrder(
         $discount = 0;
 
         if ($maCode !== '') {
-            $promoResult = validatePromoCode($pdo, $maCode, $subtotal);
+            $promoResult = validatePromoCode($pdo, $maCode, $subtotal, $lines);
 
             if ($promoResult['valid'] !== true) {
                 if ($ownTransaction) {

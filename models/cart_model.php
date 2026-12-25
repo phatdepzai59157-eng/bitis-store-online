@@ -17,11 +17,109 @@
  * Lưu ý giá: SANPHAM.GiaBan ĐÃ bao gồm thuế GTGT 8% – không cộng thêm VAT.
  */
 
+require_once __DIR__ . '/../config/constants.php';
 require_once __DIR__ . '/../includes/helpers.php';
 
 /** Trạng thái khuyến mãi đang chạy (database.sql: DEFAULT 'Còn hiệu lực'). */
 const PROMO_STATUS_ACTIVE  = 'Còn hiệu lực';
 const PROMO_STATUS_EXPIRED = 'Hết hạn';
+
+/* ============================================================
+ * 0. PHÂN LOẠI KHUYẾN MÃI & ĐẾM LƯỢT SỬ DỤNG
+ * ============================================================ */
+
+/** Mã Flash Sale: FLASHSALE* hoặc FS_* (không phân biệt hoa thường). */
+function isFlashSalePromoCode(string $maCode): bool
+{
+    $code = strtoupper(trim($maCode));
+
+    return str_starts_with($code, 'FLASHSALE') || str_starts_with($code, 'FS_');
+}
+
+/** Mã Thanh lý: TL_* hoặc THANHLY* (không phân biệt hoa thường). */
+function isClearancePromoCode(string $maCode): bool
+{
+    $code = strtoupper(trim($maCode));
+
+    return str_starts_with($code, 'TL_') || str_starts_with($code, 'THANHLY');
+}
+
+/**
+ * Đếm số đơn hàng đã dùng mã khuyến mãi (bỏ qua đơn 'Đã hủy').
+ * Dùng cho hạn mức Flash Sale và cột "Lượt đã dùng" ở admin/promotions.php.
+ */
+function getPromoUsedCount(PDO $pdo, string $maKM): int
+{
+    $maKM = trim($maKM);
+    if ($maKM === '') {
+        return 0;
+    }
+
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*)
+         FROM HOADON
+         WHERE MaKM = ? AND TrangThai <> 'Đã hủy'"
+    );
+    $stmt->execute([$maKM]);
+
+    return (int)$stmt->fetchColumn();
+}
+
+/**
+ * Kiểm tra toàn bộ sản phẩm trong giỏ đã mang tag [Flash Sale] trực tiếp chưa.
+ * Dùng để chặn áp thêm mã FLASHSALE* hoặc FS_* gây giảm giá chồng 2 lần.
+ */
+function cartItemsAllFlashSale(?array $cartItems): bool
+{
+    if ($cartItems === null || $cartItems === []) {
+        return false;
+    }
+
+    foreach ($cartItems as $item) {
+        $moTa = null;
+        if (is_array($item)) {
+            $moTa = $item['MoTa'] ?? ($item['mo_ta'] ?? null);
+        }
+        $meta = parseProductBadgeMeta($moTa === null ? null : (string)$moTa);
+        if ($meta['type'] !== 'flash_sale') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Lấy MoTa sản phẩm theo danh sách mã biến thể (dùng cho POS check_promo).
+ *
+ * @param array<int, string> $maBienTheList
+ * @return array<int, array{MaBienThe: string, MoTa: string|null}>
+ */
+function getProductMetaByVariants(PDO $pdo, array $maBienTheList): array
+{
+    $ids = [];
+    foreach ($maBienTheList as $id) {
+        $id = trim((string)$id);
+        if ($id !== '') {
+            $ids[$id] = true;
+        }
+    }
+    if ($ids === []) {
+        return [];
+    }
+
+    $ids          = array_keys($ids);
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $stmt         = $pdo->prepare(
+        "SELECT bt.MaBienThe, sp.MoTa
+         FROM BIENTHE_SANPHAM bt
+         JOIN SANPHAM sp ON sp.MaSP = bt.MaSP
+         WHERE bt.MaBienThe IN ($placeholders)"
+    );
+    $stmt->execute($ids);
+
+    return $stmt->fetchAll();
+}
 
 /**
  * Kết quả chuẩn của các hàm ghi giỏ hàng.
@@ -64,6 +162,7 @@ function getCartByCustomer(PDO $pdo, string $maKH): array
                    bt.MaSKU,
                    bt.SoLuongTon,
                    sp.TenSP,
+                   sp.MoTa,
                    sp.TrangThai AS TrangThaiSP,
                    sp.GiaBan,
                    dm.TenDM,
@@ -377,6 +476,7 @@ function clearCart(PDO $pdo, string $maKH): array
  * - discount luôn bị chặn không vượt $subtotal (tổng sau giảm không bao giờ âm).
  *
  * @param int|string $subtotal Tổng tiền CHƯA giảm (lấy từ GIOHANG, không tin client).
+ * @param array|null $cartItems Danh sách dòng giỏ hàng (có MoTa) để chống giảm chồng.
  * @return array
  *   - Không hợp lệ: ['valid' => false, 'message' => '...']
  *   - Hợp lệ:       ['valid' => true,
@@ -385,7 +485,7 @@ function clearCart(PDO $pdo, string $maKH): array
  *                    'discount_amount' => int,
  *                    'final_total'     => int]
  */
-function validatePromoCode(PDO $pdo, string $maCode, $subtotal): array
+function validatePromoCode(PDO $pdo, string $maCode, $subtotal, ?array $cartItems = null): array
 {
     $maCode = trim($maCode);
     if ($maCode === '') {
@@ -438,11 +538,31 @@ function validatePromoCode(PDO $pdo, string $maCode, $subtotal): array
             'message' => 'Mã khuyến mãi chưa đến ngày áp dụng (bắt đầu từ ' . $promo['NgayBatDau'] . ').',
         ];
     }
-    if ($today > $promo['NgayKetThuc']) {
+    // Ngày kết thúc vẫn có hiệu lực đến hết 23:59:59 cùng ngày.
+    $now       = date('Y-m-d H:i:s');
+    $endOfTime = (string)$promo['NgayKetThuc'] . ' 23:59:59';
+    if ($now > $endOfTime) {
         return [
             'valid'   => false,
             'message' => 'Mã khuyến mãi đã hết hạn vào ngày ' . $promo['NgayKetThuc'] . '.',
         ];
+    }
+
+    // 2b) Flash Sale: chặn giảm chồng + hạn mức suất ưu đãi.
+    if (isFlashSalePromoCode((string)$promo['MaCode'])) {
+        if (cartItemsAllFlashSale($cartItems)) {
+            return [
+                'valid'   => false,
+                'message' => 'Sản phẩm đã áp dụng giá Flash Sale trực tiếp',
+            ];
+        }
+        $usedCount = getPromoUsedCount($pdo, (string)$promo['MaKM']);
+        if ($usedCount >= FLASH_SALE_DEFAULT_QUOTA) {
+            return [
+                'valid'   => false,
+                'message' => 'Mã Flash Sale đã hết suất ưu đãi (' . $usedCount . '/' . FLASH_SALE_DEFAULT_QUOTA . ').',
+            ];
+        }
     }
 
     // 3) Tính số tiền giảm theo LoaiGiam.

@@ -39,9 +39,18 @@ $currentGt    = in_array((string)($_GET['gt'] ?? ''), ['nam', 'nu', 'tre_em'], t
     : '';
 $currentBrand = ((string)($_GET['brand'] ?? '')) === 'hunter' ? 'hunter' : '';
 
+// Nhóm nhãn nổi bật Storefront (Chặng A 2B) – Flash Sale / Hàng mới / Thanh lý.
+$currentUuDai = (string)($_GET['uu_dai'] ?? '');
+if (!in_array($currentUuDai, ['flash_sale', 'hang_moi', 'thanh_ly'], true)) {
+    $currentUuDai = '';
+}
+
 // Trạng thái menu đang active.
 $activeHome   = ($currentFile === 'index.php' && empty($_GET['dm'])
-    && $currentGt === '' && $currentBrand === '');
+    && $currentGt === '' && $currentBrand === '' && $currentUuDai === '');
+$activeFlash  = ($currentFile === 'index.php' && $currentUuDai === 'flash_sale');
+$activeNew    = ($currentFile === 'index.php' && $currentUuDai === 'hang_moi');
+$activeClear  = ($currentFile === 'index.php' && $currentUuDai === 'thanh_ly');
 $activeOrders = ($currentFile === 'orders.php');
 
 // Mega-menu Nam / Nữ / Trẻ em (Chặng 9): mỗi nhóm gồm cột "Tất cả sản phẩm"
@@ -73,6 +82,39 @@ if (!empty($_SESSION['ma_nv'])) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="<?= e(BASE_URL) ?>/assets/css/style.css" rel="stylesheet">
+    <style>
+        /* Liên kết lọc nhanh trên Navbar + dải sản phẩm nổi bật (Chặng A 2B) */
+        .nav-quick-link {
+            font-size: 0.86rem;
+            padding: 0.4rem 0.55rem !important;
+            white-space: nowrap;
+        }
+        .nav-quick-flash { color: #b42318 !important; }
+        .nav-quick-new { color: #0f5132 !important; }
+        .nav-quick-clear { color: #8a5300 !important; }
+        .nav-quick-link:hover,
+        .nav-quick-link.active { background-color: #f4f7fb; }
+        .store-showcase-row {
+            scroll-snap-type: x proximity;
+            -webkit-overflow-scrolling: touch;
+        }
+        .store-showcase-item {
+            width: 232px;
+            flex: 0 0 auto;
+            scroll-snap-align: start;
+        }
+        .store-showcase-desc {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            min-height: 2.5em;
+        }
+        @media (max-width: 575.98px) {
+            .store-showcase-item { width: 82vw; }
+        }
+    </style>
 </head>
 <body data-base-url="<?= e(BASE_URL) ?>"
       data-cart-api="<?= e(BASE_URL) ?>/api/cart_action.php"
@@ -137,6 +179,26 @@ if (!empty($_SESSION['ma_nv'])) {
                 <li class="nav-item">
                     <a class="nav-link nav-link-client<?= $currentBrand === 'hunter' ? ' active' : '' ?>"
                        href="<?= e(BASE_URL) ?>/client/index.php?brand=hunter">Hunter</a>
+                </li>
+
+                <!-- Lọc nhanh nhãn nổi bật (Chặng A 2B) -->
+                <li class="nav-item">
+                    <a class="nav-link nav-link-client nav-quick-link nav-quick-flash<?= $activeFlash ? ' active' : '' ?>"
+                       href="<?= e(BASE_URL) ?>/client/index.php?uu_dai=flash_sale">
+                        <i class="bi bi-lightning-charge-fill me-1"></i>Flash Sale
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link nav-link-client nav-quick-link nav-quick-new<?= $activeNew ? ' active' : '' ?>"
+                       href="<?= e(BASE_URL) ?>/client/index.php?uu_dai=hang_moi">
+                        <i class="bi bi-stars me-1"></i>Hàng mới
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link nav-link-client nav-quick-link nav-quick-clear<?= $activeClear ? ' active' : '' ?>"
+                       href="<?= e(BASE_URL) ?>/client/index.php?uu_dai=thanh_ly">
+                        <i class="bi bi-tags-fill me-1"></i>Thanh lý
+                    </a>
                 </li>
 
                 <?php if ($isCustomer): ?>

@@ -59,7 +59,8 @@ $maCode = trim((string)($_POST['ma_code'] ?? ''));
 
 try {
     // Tổng tiền tạm tính lấy TỪ DATABASE (GIOHANG) – không nhận từ client.
-    $subtotal = getCartTotalAmount($pdo, $maKH);
+    $subtotal  = getCartTotalAmount($pdo, $maKH);
+    $cartItems = getCartByCustomer($pdo, $maKH);
 
     if ($subtotal <= 0) {
         unset($_SESSION['ma_khuyen_mai']);
@@ -70,7 +71,7 @@ try {
         ]);
     }
 
-    $result = validatePromoCode($pdo, $maCode, $subtotal);
+    $result = validatePromoCode($pdo, $maCode, $subtotal, $cartItems);
 
     if ($result['valid'] !== true) {
         // Mã không hợp lệ → gỡ mã cũ (nếu có) để không giữ số tiền giảm sai.

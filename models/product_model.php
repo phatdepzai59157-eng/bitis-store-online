@@ -14,6 +14,7 @@
  */
 
 require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/cart_model.php'; // getPromoUsedCount(), isFlashSalePromoCode() – Chặng A 2B
 
 /** Trạng thái hợp lệ của DANHMUC (theo database.sql: DEFAULT 'Đang hiển thị'). */
 const CATEGORY_STATUS_VISIBLE = 'Đang hiển thị';
@@ -987,6 +988,11 @@ function searchVariantsQuick(PDO $pdo, string $keyword = '', string $maMau = '',
  *   - ma_kt     : sản phẩm có ít nhất 1 biến thể size này.
  *   - gt        : nhóm Nam / Nữ / Trẻ em (xem storefrontGroupCondition()).
  *   - brand     : thương hiệu, vd 'hunter' → ThuongHieu LIKE '%hunter%'.
+ *   - uu_dai    : nhóm nhãn nổi bật (Chặng A 2B):
+ *                 'flash_sale' → MoTa LIKE '[Flash Sale%'
+ *                 'hang_moi'   → MoTa LIKE '[Hàng Mới Về]%'
+ *                 'thanh_ly'   → MoTa LIKE '[Thanh Lý%' HOẶC sản phẩm KHÔNG phải
+ *                                Flash Sale có biến thể SoLuongTon từ 1..CLEARANCE_MAX_STOCK.
  *
  * Kèm theo: ảnh đại diện (HINHANH_SANPHAM.LaAnhDaiDien = 1), GiaBan
  * (SANPHAM.GiaBan – ĐÃ bao gồm VAT 8%) và TongTonKho:
@@ -996,7 +1002,7 @@ function searchVariantsQuick(PDO $pdo, string $keyword = '', string $maMau = '',
  *
  * @param array $filters Mảng khóa => giá trị (xem danh sách ở trên).
  * @return array Each row: MaSP, MaDM, TenDM, TenSP, ThuongHieu, GiaBan, MoTa,
- *                TrangThai, AnhDaiDien, TongTonKho.
+ *                TrangThai, AnhDaiDien, TongTonKho, TonLeSize.
  */
 function getStorefrontProducts(PDO $pdo, array $filters = []): array
 {
@@ -1008,6 +1014,7 @@ function getStorefrontProducts(PDO $pdo, array $filters = []): array
     $maKT    = trim((string)($filters['ma_kt']     ?? ''));
     $gt      = trim((string)($filters['gt']        ?? ''));
     $brand   = trim((string)($filters['brand']     ?? ''));
+    $uuDai   = trim((string)($filters['uu_dai']    ?? ''));
 
     $conditions = [
         'sp.TrangThai = :trang_thai_sp',
@@ -1016,6 +1023,7 @@ function getStorefrontProducts(PDO $pdo, array $filters = []): array
     $params = [
         ':trang_thai_sp' => PRODUCT_STATUS_SELLING,
         ':trang_thai_dm' => CATEGORY_STATUS_VISIBLE,
+        ':ton_le_max'    => CLEARANCE_MAX_STOCK,
     ];
 
     // 1. Từ khóa theo tên sản phẩm.
@@ -1070,6 +1078,22 @@ function getStorefrontProducts(PDO $pdo, array $filters = []): array
         $params[':brand'] = '%' . $brand . '%';
     }
 
+    // 8. Nhóm nhãn nổi bật Storefront (Chặng A 2B).
+    if ($uuDai === 'flash_sale') {
+        $conditions[] = "sp.MoTa LIKE '[Flash Sale%'";
+    } elseif ($uuDai === 'hang_moi') {
+        $conditions[] = "sp.MoTa LIKE '[Hàng Mới Về]%'";
+    } elseif ($uuDai === 'thanh_ly') {
+        // Góc Thanh Lý / Lẻ Size: có tiền tố [Thanh Lý HOẶC sản phẩm thường
+        // (KHÔNG phải Flash Sale) có ít nhất 1 biến thể tồn từ 1..CLEARANCE_MAX_STOCK.
+        $conditions[] = "(sp.MoTa LIKE '[Thanh Lý%'"
+            . " OR (COALESCE(sp.MoTa, '') NOT LIKE '[Flash Sale%'"
+            . ' AND EXISTS (SELECT 1 FROM BIENTHE_SANPHAM btl'
+            . ' WHERE btl.MaSP = sp.MaSP'
+            . ' AND btl.SoLuongTon BETWEEN 1 AND :uu_dai_clearance_max)))';
+        $params[':uu_dai_clearance_max'] = CLEARANCE_MAX_STOCK;
+    }
+
     // 5. Tổng tồn kho khả dụng (khớp bộ lọc màu/size nếu có).
     $stockSql = 'COALESCE((SELECT SUM(bx2.SoLuongTon) FROM BIENTHE_SANPHAM bx2'
         . ' WHERE bx2.MaSP = sp.MaSP';
@@ -1082,6 +1106,12 @@ function getStorefrontProducts(PDO $pdo, array $filters = []): array
         $params[':stock_kt'] = $maKT;
     }
     $stockSql .= '), 0) AS TongTonKho';
+
+    // Tổng số đôi thuộc các size "lẻ" (tồn 1..CLEARANCE_MAX_STOCK) của sản phẩm.
+    $clearanceStockSql = 'COALESCE((SELECT SUM(btl.SoLuongTon)
+                                      FROM BIENTHE_SANPHAM btl
+                                     WHERE btl.MaSP = sp.MaSP
+                                       AND btl.SoLuongTon BETWEEN 1 AND :ton_le_max), 0) AS TonLeSize';
 
     $sql = 'SELECT sp.MaSP,
                    sp.MaDM,
@@ -1097,7 +1127,8 @@ function getStorefrontProducts(PDO $pdo, array $filters = []): array
                        AND ha.LaAnhDaiDien = 1
                      ORDER BY ha.MaHinhAnh
                      LIMIT 1) AS AnhDaiDien,
-                   ' . $stockSql . '
+                   ' . $stockSql . ',
+                   ' . $clearanceStockSql . '
             FROM SANPHAM sp
             JOIN DANHMUC dm ON dm.MaDM = sp.MaDM
             WHERE ' . implode(' AND ', $conditions) . '
@@ -1107,6 +1138,76 @@ function getStorefrontProducts(PDO $pdo, array $filters = []): array
     $stmt->execute($params);
 
     return $stmt->fetchAll();
+}
+
+/**
+ * Danh sách mã Flash Sale đang còn hiệu lực (Chặng A 2B).
+ *
+ * Sắp xếp theo NgayKetThuc tăng dần → phần tử đầu tiên là mã Flash Sale
+ * "gần nhất" dùng cho đồng hồ đếm ngược ở trang chủ. Mỗi mã kèm hạn mức
+ * FLASH_SALE_DEFAULT_QUOTA và số lượt đã dùng (HOADON, bỏ đơn Đã hủy).
+ *
+ * @return array<int, array{MaKM: string, MaCode: string, TenChuongTrinh: string,
+ *               LoaiGiam: string, GiaTriGiam: int, NgayBatDau: string,
+ *               NgayKetThuc: string, used_count: int, quota: int, remaining: int,
+ *               end_ts: int, ended_by_time: bool, ended_by_quota: bool, ended: bool}>
+ */
+function getFlashSaleCampaigns(PDO $pdo): array
+{
+    $today = date('Y-m-d');
+    $sql = 'SELECT MaKM,
+                   MaCode,
+                   TenChuongTrinh,
+                   LoaiGiam,
+                   GiaTriGiam,
+                   NgayBatDau,
+                   NgayKetThuc
+            FROM KHUYENMAI
+            WHERE TrangThai = :trang_thai
+              AND NgayBatDau <= :hom_nay_bd
+              AND NgayKetThuc >= :hom_nay_kt
+            ORDER BY NgayKetThuc ASC, MaKM ASC';
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([
+        ':trang_thai'  => PROMO_STATUS_ACTIVE,
+        ':hom_nay_bd'  => $today,
+        ':hom_nay_kt'  => $today,
+    ]);
+
+    $campaigns = [];
+    $now       = time();
+
+    foreach ($stmt->fetchAll() as $row) {
+        if (!isFlashSalePromoCode((string)$row['MaCode'])) {
+            continue;
+        }
+
+        $endTs       = strtotime((string)$row['NgayKetThuc'] . ' 23:59:59');
+        $endTs       = $endTs === false ? 0 : $endTs;
+        $usedCount   = getPromoUsedCount($pdo, (string)$row['MaKM']);
+        $endedByTime = ($endTs === 0 || $now > $endTs);
+        $endedByQuota = ($usedCount >= FLASH_SALE_DEFAULT_QUOTA);
+
+        $campaigns[] = [
+            'MaKM'            => (string)$row['MaKM'],
+            'MaCode'          => (string)$row['MaCode'],
+            'TenChuongTrinh'  => (string)$row['TenChuongTrinh'],
+            'LoaiGiam'        => (string)$row['LoaiGiam'],
+            'GiaTriGiam'      => (int)$row['GiaTriGiam'],
+            'NgayBatDau'      => (string)$row['NgayBatDau'],
+            'NgayKetThuc'     => (string)$row['NgayKetThuc'],
+            'used_count'      => $usedCount,
+            'quota'           => FLASH_SALE_DEFAULT_QUOTA,
+            'remaining'       => max(0, FLASH_SALE_DEFAULT_QUOTA - $usedCount),
+            'end_ts'          => $endTs,
+            'ended_by_time'   => $endedByTime,
+            'ended_by_quota'  => $endedByQuota,
+            'ended'           => ($endedByTime || $endedByQuota),
+        ];
+    }
+
+    return $campaigns;
 }
 
 /* ============================================================

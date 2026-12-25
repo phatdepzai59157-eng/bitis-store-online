@@ -142,6 +142,48 @@ function getLowStockVariants(PDO $pdo): array
     return $stmt->fetchAll();
 }
 
+/**
+ * Danh sách sản phẩm có ít nhất một biến thể tồn kho thấp (tổng hợp theo sản phẩm).
+ *
+ * Mỗi sản phẩm chỉ xuất hiện một dòng (đếm DISTINCT theo MaSP ở cấp sản phẩm);
+ * Dashboard không hiển thị màu sắc / kích thước cho danh sách cảnh báo này.
+ *
+ * @return array Each row: MaSP, TenSP, SoBienTheThap, TongBienThe,
+ *               TonThapNhat, SoLuongTon.
+ */
+function getLowStockProducts(PDO $pdo): array
+{
+    $threshold = (int)LOW_STOCK_THRESHOLD;
+
+    $stmt = $pdo->prepare(
+        'SELECT sp.MaSP, sp.TenSP,
+                SUM(CASE WHEN bt.SoLuongTon <= :threshold_count THEN 1 ELSE 0 END) AS SoBienTheThap,
+                COUNT(*) AS TongBienThe,
+                MIN(bt.SoLuongTon) AS TonThapNhat
+         FROM SANPHAM sp
+         JOIN BIENTHE_SANPHAM bt ON bt.MaSP = sp.MaSP
+         GROUP BY sp.MaSP, sp.TenSP
+         HAVING MIN(bt.SoLuongTon) <= :threshold_having
+         ORDER BY TonThapNhat ASC, sp.TenSP ASC'
+    );
+    $stmt->execute([
+        ':threshold_count'  => $threshold,
+        ':threshold_having' => $threshold,
+    ]);
+
+    $rows = $stmt->fetchAll();
+    foreach ($rows as &$row) {
+        $row['SoBienTheThap'] = (int)$row['SoBienTheThap'];
+        $row['TongBienThe']   = (int)$row['TongBienThe'];
+        $row['TonThapNhat']   = (int)$row['TonThapNhat'];
+        // Tương thích tên cột tồn kho cũ khi đọc dữ liệu tổng hợp theo sản phẩm.
+        $row['SoLuongTon']    = $row['TonThapNhat'];
+    }
+    unset($row);
+
+    return $rows;
+}
+
 /* ============================================================
  * CHẶNG 3 – Bổ sung Dashboard (hàm MỚI, không sửa hàm cũ)
  * ============================================================ */
@@ -287,4 +329,106 @@ function getDailyRevenueTrend(PDO $pdo, string $fromDate, string $toDate): array
     unset($row);
 
     return $rows;
+}
+
+/**
+ * Xu hướng doanh thu theo từng tháng trong một năm (Chặng A – Phần 4).
+ *
+ * Nhóm theo MONTH(NgayLap) từ hóa đơn HOADON.TrangThai = 'Hoàn thành'
+ * và luôn trả đủ 12 tháng T1–T12 (tháng chưa có doanh thu có DoanhThu = 0)
+ * để vẽ biểu đồ đường khi báo cáo ở chế độ "Năm".
+ *
+ * @param int|string $year Năm dương lịch (ví dụ 2026).
+ * @return array<int, array{Thang:int, DoanhThu:float}> 12 phần tử, Thang 1..12.
+ */
+function getMonthlyRevenueTrend(PDO $pdo, int|string $year): array
+{
+    $year = (int)$year;
+    $stmt = $pdo->prepare(
+        "SELECT MONTH(NgayLap) AS Thang,
+                COALESCE(SUM(TongTien), 0) AS DoanhThu
+         FROM HOADON
+         WHERE TrangThai = 'Hoàn thành'
+           AND YEAR(NgayLap) = :year
+         GROUP BY MONTH(NgayLap)
+         ORDER BY Thang"
+    );
+    $stmt->execute([':year' => $year]);
+
+    $byMonth = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $byMonth[(int)$row['Thang']] = (float)$row['DoanhThu'];
+    }
+
+    $trend = [];
+    for ($month = 1; $month <= 12; $month++) {
+        $trend[] = [
+            'Thang'    => $month,
+            'DoanhThu' => $byMonth[$month] ?? 0.0,
+        ];
+    }
+
+    return $trend;
+}
+
+/**
+ * Cơ cấu doanh thu theo loại hình bán hàng (Chặng A – Phần 4).
+ *
+ * Chỉ tính hóa đơn 'Hoàn thành' (doanh thu bán hàng trước hoàn trả), phân loại
+ * theo TỪNG DÒNG CHI TIẾT để hóa đơn có nhiều loại sản phẩm không bị trộn:
+ *   - Sản phẩm có MoTa bắt đầu "[Flash Sale"         → Flash Sale
+ *   - Sản phẩm có MoTa bắt đầu "[Thanh Lý" (không dấu) → Thanh lý
+ *   - Hoặc đơn dùng mã KM có MaCode FLASHSALE* / FS_*  → Flash Sale
+ *   - Hoặc đơn dùng mã KM có MaCode TL_* / THANHLY*   → Thanh lý
+ *   - Còn lại                                        → Bán thường
+ *
+ * Thứ tự ưu tiên: nhãn trên sản phẩm trước, sau đó mới tới mã khuyến mãi của
+ * hóa đơn; nhờ CASE duy nhất nên ba nhóm luôn tách biệt và không bị tính trùng.
+ *
+ * @param string $from Ngày bắt đầu YYYY-MM-DD.
+ * @param string $to   Ngày kết thúc YYYY-MM-DD.
+ * @return array{ban_thuong:float, flash_sale:float, thanh_ly:float, tong:float}
+ */
+function getRevenueBySaleType(PDO $pdo, string $from, string $to): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT
+            COALESCE(SUM(CASE WHEN t.sale_type = 'regular'    THEN t.line_total ELSE 0 END), 0) AS BanThuong,
+            COALESCE(SUM(CASE WHEN t.sale_type = 'flash_sale' THEN t.line_total ELSE 0 END), 0) AS FlashSale,
+            COALESCE(SUM(CASE WHEN t.sale_type = 'clearance'  THEN t.line_total ELSE 0 END), 0) AS ThanhLy
+         FROM (
+             SELECT (ct.SoLuong * ct.DonGia - ct.ChietKhau) AS line_total,
+                    CASE
+                        WHEN sp.MoTa LIKE '[Flash Sale%' THEN 'flash_sale'
+                        WHEN sp.MoTa LIKE '[Thanh Lý%'   THEN 'clearance'
+                        WHEN LEFT(UPPER(COALESCE(km.MaCode, '')), 9) = 'FLASHSALE'
+                          OR LEFT(UPPER(COALESCE(km.MaCode, '')), 3) = 'FS_'
+                        THEN 'flash_sale'
+                        WHEN LEFT(UPPER(COALESCE(km.MaCode, '')), 3) = 'TL_'
+                          OR LEFT(UPPER(COALESCE(km.MaCode, '')), 8) = 'THANHLY'
+                        THEN 'clearance'
+                        ELSE 'regular'
+                    END AS sale_type
+             FROM CHITIETHOADON ct
+             JOIN HOADON hd ON hd.MaHD = ct.MaHD
+             JOIN BIENTHE_SANPHAM bt ON bt.MaBienThe = ct.MaBienThe
+             JOIN SANPHAM sp ON sp.MaSP = bt.MaSP
+             LEFT JOIN KHUYENMAI km ON km.MaKM = hd.MaKM
+             WHERE hd.TrangThai = 'Hoàn thành'
+               AND DATE(hd.NgayLap) BETWEEN :from AND :to
+         ) t"
+    );
+    $stmt->execute([':from' => $from, ':to' => $to]);
+    $row = $stmt->fetch() ?: [];
+
+    $banThuong = (float)($row['BanThuong'] ?? 0);
+    $flashSale = (float)($row['FlashSale'] ?? 0);
+    $thanhLy   = (float)($row['ThanhLy'] ?? 0);
+
+    return [
+        'ban_thuong' => $banThuong,
+        'flash_sale' => $flashSale,
+        'thanh_ly'   => $thanhLy,
+        'tong'       => $banThuong + $flashSale + $thanhLy,
+    ];
 }

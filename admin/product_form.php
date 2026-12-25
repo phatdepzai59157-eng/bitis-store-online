@@ -25,6 +25,15 @@ $flashSuccess = $_SESSION['flash_success'] ?? '';
 $flashError   = $_SESSION['flash_error'] ?? '';
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 
+// Nhãn hiển thị Storefront (Chặng A 2B) – chỉ gắn tiền tố chuẩn vào MoTa,
+// KHÔNG thêm cột CSDL mới.
+$badgeOptions = [
+    'regular'    => 'Thường',
+    'new_arrival' => 'Hàng Mới Về',
+    'flash_sale' => 'Flash Sale',
+    'clearance'  => 'Thanh Lý',
+];
+
 $error      = '';
 $success    = '';
 $old        = [];   // dữ liệu form sản phẩm khi lỗi (giữ form không bị trắng)
@@ -44,17 +53,74 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             switch ($action) {
                 /* ---------- 1. Thêm / sửa sản phẩm gốc ---------- */
                 case 'save_product':
-                    $maSPPost = trim((string)($_POST['ma_sp'] ?? ''));
+                    $maSPPost  = trim((string)($_POST['ma_sp'] ?? ''));
+                    $moTaRaw   = trim((string)($_POST['mo_ta'] ?? ''));
+                    $nhanNhap  = trim((string)($_POST['nhan_sp'] ?? 'regular'));
+                    $giamNhap  = trim((string)($_POST['giam_gia_pt'] ?? ''));
+                    $giaGocNhap = trim((string)($_POST['gia_goc'] ?? ''));
+
                     $data = [
-                        'ma_sp'       => $maSPPost,
-                        'ma_dm'       => trim((string)($_POST['ma_dm'] ?? '')),
-                        'ten_sp'      => trim((string)($_POST['ten_sp'] ?? '')),
-                        'thuong_hieu' => trim((string)($_POST['thuong_hieu'] ?? '')),
-                        'gia_ban'     => trim((string)($_POST['gia_ban'] ?? '')),
-                        'mo_ta'       => trim((string)($_POST['mo_ta'] ?? '')),
-                        'trang_thai'  => trim((string)($_POST['trang_thai'] ?? '')),
+                        'ma_sp'        => $maSPPost,
+                        'ma_dm'        => trim((string)($_POST['ma_dm'] ?? '')),
+                        'ten_sp'       => trim((string)($_POST['ten_sp'] ?? '')),
+                        'thuong_hieu'  => trim((string)($_POST['thuong_hieu'] ?? '')),
+                        'gia_ban'      => trim((string)($_POST['gia_ban'] ?? '')),
+                        'mo_ta'        => $moTaRaw,
+                        'trang_thai'   => trim((string)($_POST['trang_thai'] ?? '')),
                     ];
-                    $old = $data;
+                    $old = $data + [
+                        'nhan_sp'     => $nhanNhap,
+                        'giam_gia_pt' => $giamNhap,
+                        'gia_goc'     => $giaGocNhap,
+                    ];
+
+                    if (!array_key_exists($nhanNhap, $badgeOptions)) {
+                        $error = 'Nhãn hiển thị sản phẩm không hợp lệ.';
+                        break;
+                    }
+
+                    // Tách mô tả sạch khỏi mọi tiền tố [...] cũ để tránh nhân đôi nhãn.
+                    $metaNhap  = parseProductBadgeMeta($moTaRaw);
+                    $cleanDesc = trim((string)$metaNhap['clean_description']);
+                    $moTaMoi   = $cleanDesc;
+
+                    if ($nhanNhap === 'flash_sale' || $nhanNhap === 'clearance') {
+                        // Nếu để trống, dùng lại % / giá gốc đã có trong MoTa cũ.
+                        if ($giamNhap === '' && (int)$metaNhap['discount_pct'] > 0) {
+                            $giamNhap = (string)(int)$metaNhap['discount_pct'];
+                        }
+                        $pct = filter_var(
+                            $giamNhap,
+                            FILTER_VALIDATE_INT,
+                            ['options' => ['min_range' => 1, 'max_range' => 99]]
+                        );
+                        if ($pct === false) {
+                            $error = 'Vui lòng nhập % giảm giá từ 1 đến 99 cho nhãn Flash Sale / Thanh Lý.';
+                            break;
+                        }
+
+                        $digits = preg_replace('/[^0-9]/', '', $giaGocNhap);
+                        if (($digits === null || $digits === '')
+                            && $metaNhap['original_price'] !== null) {
+                            $digits = (string)(int)$metaNhap['original_price'];
+                        }
+                        $giaGoc = (int)$digits;
+                        if ($giaGoc <= 0) {
+                            $error = 'Vui lòng nhập Giá gốc (VNĐ) lớn hơn 0 cho nhãn Flash Sale / Thanh Lý.';
+                            break;
+                        }
+
+                        $nhanPrefix = $nhanNhap === 'flash_sale' ? 'Flash Sale' : 'Thanh Lý';
+                        $prefix     = '[' . $nhanPrefix . ' -' . $pct . '% | Giá gốc '
+                            . number_format($giaGoc, 0, ',', '.') . 'đ]';
+                        $moTaMoi    = $prefix . ($cleanDesc !== '' ? ' ' . $cleanDesc : '');
+                        $old['giam_gia_pt'] = (string)$pct;
+                        $old['gia_goc']     = (string)$giaGoc;
+                    } elseif ($nhanNhap === 'new_arrival') {
+                        $moTaMoi = '[Hàng Mới Về]' . ($cleanDesc !== '' ? ' ' . $cleanDesc : '');
+                    }
+
+                    $data['mo_ta'] = $moTaMoi;
 
                     $result = saveProduct($pdo, $data);
                     $error  = $result['error'];
@@ -220,6 +286,22 @@ $valGiaBan      = $old['gia_ban']       ?? ($prod['GiaBan']       ?? '');
 $valMoTa        = $old['mo_ta']        ?? ($prod['MoTa']        ?? '');
 $valTrangThai   = $old['trang_thai']   ?? ($prod['TrangThai']   ?? PRODUCT_STATUS_SELLING);
 
+// Nhãn hiển thị + thông tin giảm giá (Chặng A 2B) lấy từ MoTa hiện có.
+$metaCurrent = parseProductBadgeMeta($valMoTa !== '' ? (string)$valMoTa : null);
+$nhanTheoMeta = [
+    'new_arrival' => 'new_arrival',
+    'flash_sale'  => 'flash_sale',
+    'clearance'   => 'clearance',
+];
+$valNhan     = $old['nhan_sp'] ?? ($nhanTheoMeta[$metaCurrent['type']] ?? 'regular');
+if (!array_key_exists((string)$valNhan, $badgeOptions)) {
+    $valNhan = 'regular';
+}
+$valGiamGia  = $old['giam_gia_pt']
+    ?? ((int)$metaCurrent['discount_pct'] > 0 ? (string)(int)$metaCurrent['discount_pct'] : '');
+$valGiaGoc   = $old['gia_goc']
+    ?? ($metaCurrent['original_price'] !== null ? (string)(int)$metaCurrent['original_price'] : '');
+
 $valVarMau = $oldVariant['ma_mau']       ?? '';
 $valVarKT  = $oldVariant['ma_kt']        ?? '';
 $valVarSKU = $oldVariant['ma_sku']       ?? '';
@@ -322,6 +404,51 @@ require_once __DIR__ . '/../includes/header_admin.php';
                     <label class="form-label" for="mo_ta">Mô tả</label>
                     <textarea class="form-control" id="mo_ta" name="mo_ta" rows="3"
                               placeholder="Mô tả chi tiết sản phẩm (không bắt buộc)"><?= e($valMoTa) ?></textarea>
+                    <div class="form-text">
+                        Nhãn hiển thị được tự động gắn chuẩn vào đầu Mô tả khi lưu
+                        (không tạo thêm cột CSDL).
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label" for="nhan_sp">Nhãn hiển thị (Storefront)</label>
+                    <select class="form-select" id="nhan_sp" name="nhan_sp">
+                        <?php foreach ($badgeOptions as $keyNhan => $labelNhan): ?>
+                            <option value="<?= e($keyNhan) ?>"<?= $valNhan === $keyNhan ? ' selected' : '' ?>>
+                                <?= e($labelNhan) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <div class="form-text">
+                        Flash Sale / Thanh Lý cần nhập % giảm và giá gốc bên dưới.
+                    </div>
+                </div>
+
+                <div class="col-md-3" id="wrapGiamGia">
+                    <label class="form-label" for="giam_gia_pt">Giảm giá (%)</label>
+                    <input class="form-control" type="number" id="giam_gia_pt" name="giam_gia_pt"
+                           min="1" max="99" step="1" value="<?= e($valGiamGia) ?>"
+                           placeholder="VD: 30">
+                    <div class="form-text">Áp dụng cho Flash Sale / Thanh Lý.</div>
+                </div>
+
+                <div class="col-md-3" id="wrapGiaGoc">
+                    <label class="form-label" for="gia_goc">Giá gốc (VNĐ)</label>
+                    <input class="form-control" type="number" id="gia_goc" name="gia_goc"
+                           min="0" step="1" value="<?= e($valGiaGoc) ?>"
+                           placeholder="VD: 1200000">
+                    <div class="form-text">Giá gạch ngang hiển thị cạnh giá bán.</div>
+                </div>
+
+                <div class="col-12">
+                    <div class="alert alert-light border small mb-0" role="note">
+                        <i class="bi bi-info-circle me-1"></i>
+                        <strong>Quy ước nhãn:</strong>
+                        <code>[Flash Sale -XX% | Giá gốc ...đ]</code>
+                        <code>[Hàng Mới Về]</code>
+                        <code>[Thanh Lý -XX% | Giá gốc ...đ]</code>
+                        – hệ thống tự thay tiền tố cũ, phần mô tả phía sau được giữ nguyên.
+                    </div>
                 </div>
 
                 <div class="col-12">
@@ -543,5 +670,38 @@ require_once __DIR__ . '/../includes/header_admin.php';
 </div>
 
 <?php endif; ?>
+
+<script>
+// Hiện / ẩn & bắt buộc nhập % giảm, giá gốc theo nhãn Flash Sale / Thanh Lý.
+(function () {
+    var selNhan = document.getElementById('nhan_sp');
+    var inpGiam = document.getElementById('giam_gia_pt');
+    var inpGoc = document.getElementById('gia_goc');
+    var wrapGiam = document.getElementById('wrapGiamGia');
+    var wrapGoc = document.getElementById('wrapGiaGoc');
+    if (!selNhan || !inpGiam || !inpGoc) {
+        return;
+    }
+
+    function syncNhan() {
+        var sale = selNhan.value === 'flash_sale' || selNhan.value === 'clearance';
+        inpGiam.required = sale;
+        inpGoc.required = sale;
+        if (wrapGiam) {
+            wrapGiam.classList.toggle('d-none', !sale);
+        }
+        if (wrapGoc) {
+            wrapGoc.classList.toggle('d-none', !sale);
+        }
+        if (!sale) {
+            inpGiam.value = '';
+            inpGoc.value = '';
+        }
+    }
+
+    selNhan.addEventListener('change', syncNhan);
+    syncNhan();
+})();
+</script>
 
 <?php require_once __DIR__ . '/../includes/footer_admin.php'; ?>

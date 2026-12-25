@@ -153,6 +153,7 @@ if ($orders !== []) {
                    ct.ChietKhau,
                    (ct.SoLuong * ct.DonGia) AS ThanhTien,
                    bt.MaSKU,
+                   bt.SoLuongTon,
                    sp.TenSP,
                    ms.TenMau,
                    kt.TenKT
@@ -167,6 +168,41 @@ if ($orders !== []) {
     $stmt->execute($params);
     foreach ($stmt->fetchAll() as $line) {
         $detailsByOrder[$line['MaHD']][] = $line;
+    }
+}
+
+/*
+ * Chặng A 3: đơn "Chờ xác nhận" CHƯA trừ kho – so sánh tổng SoLuong đặt
+ * của từng biến thể (CHITIETHOADON) với BIENTHE_SANPHAM.SoLuongTon hiện tại.
+ * Thiếu bất kỳ dòng nào → gắn badge đỏ "Thiếu tồn" trên dòng đơn.
+ */
+$shortageByOrder = [];
+foreach ($detailsByOrder as $orderId => $lines) {
+    $needByVariant = [];
+    foreach ($lines as $line) {
+        $maBienThe = (string)$line['MaBienThe'];
+        $needByVariant[$maBienThe] = ($needByVariant[$maBienThe] ?? 0) + (int)$line['SoLuong'];
+    }
+
+    $shortLines = [];
+    foreach ($lines as $line) {
+        $maBienThe = (string)$line['MaBienThe'];
+        if (isset($shortLines[$maBienThe])) {
+            continue;
+        }
+        $need  = (int)($needByVariant[$maBienThe] ?? 0);
+        $stock = (int)$line['SoLuongTon'];
+        if ($need > $stock) {
+            $shortLines[$maBienThe] = [
+                'ma_sku' => (string)$line['MaSKU'],
+                'need'   => $need,
+                'stock'  => $stock,
+            ];
+        }
+    }
+
+    if ($shortLines !== []) {
+        $shortageByOrder[$orderId] = array_values($shortLines);
     }
 }
 
@@ -329,6 +365,21 @@ require_once __DIR__ . '/../includes/header_admin.php';
                     $modalId    = 'detail-' . preg_replace('/[^A-Za-z0-9_-]/', '', $maHD);
                     $trangThai  = $row['TrangThai'];
                     $tongSP     = (int)$row['SoLuongSanPham'];
+
+                    // Chỉ đơn đang "Chờ xác nhận" mới kiểm tra thiếu tồn.
+                    $shortLines   = ($trangThai === ORDER_STATUS_PENDING)
+                        ? ($shortageByOrder[$maHD] ?? [])
+                        : [];
+                    $hasShortage  = ($shortLines !== []);
+                    $shortageNote = '';
+                    if ($hasShortage) {
+                        $parts = [];
+                        foreach ($shortLines as $sl) {
+                            $parts[] = $sl['ma_sku'] . ' (đặt ' . $sl['need']
+                                . ', tồn ' . $sl['stock'] . ')';
+                        }
+                        $shortageNote = 'Thiếu tồn: ' . implode('; ', $parts);
+                    }
                     ?>
                     <tr>
                         <td class="text-nowrap">
@@ -365,7 +416,14 @@ require_once __DIR__ . '/../includes/header_admin.php';
                             <?= e($row['PhuongThucTT'] ?? '—') ?><br>
                             <?= paymentStatusBadge($row['TrangThaiThanhToan'] ?? null) ?>
                         </td>
-                        <td><?= orderStatusBadge($trangThai) ?></td>
+                        <td>
+                            <?= orderStatusBadge($trangThai) ?>
+                            <?php if ($hasShortage): ?>
+                                <span class="badge text-bg-danger ms-1" title="<?= e($shortageNote) ?>">
+                                    <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Thiếu tồn
+                                </span>
+                            <?php endif; ?>
+                        </td>
                         <td class="text-center text-nowrap">
                             <!-- Thao tác gọn đồng đều (btn-sm) trên 1 dòng -->
                             <div class="d-flex gap-1 flex-nowrap justify-content-center align-items-center">

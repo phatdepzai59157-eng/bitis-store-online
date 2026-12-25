@@ -397,6 +397,9 @@
         fd.append('action', 'check_promo');
         fd.append('ma_code', code);
         fd.append('subtotal', subtotal);
+        fd.append('cart_variants', JSON.stringify(cart.map(function (item) {
+            return item.ma_bien_the;
+        })));
 
         fetch(posUrl, { method: 'POST', body: fd })
             .then(function (r) { return r.json(); })

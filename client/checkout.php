@@ -102,7 +102,7 @@ if ($appliedPromo !== null) {
         $appliedPromo = null;
     } else {
         $promoCode    = (string)($appliedPromo['MaCode'] ?? '');
-        $promoRecheck = validatePromoCode($pdo, $promoCode, $totalAmount);
+        $promoRecheck = validatePromoCode($pdo, $promoCode, $totalAmount, $cartItems);
 
         if ($promoRecheck['valid'] === true) {
             $promoDiscount = (int)$promoRecheck['discount_amount'];
